@@ -412,7 +412,7 @@
                         <i class="material-icons left">add</i>新增埋伏标的
                     </a>
                     <a id="wl_load_demo_btn" class="btn-small waves-effect waves-light teal darken-1">
-                        <i class="material-icons left">auto_awesome</i>加载示例埋伏池
+                        <i class="material-icons left">auto_awesome</i>载入精选标的池
                     </a>
                     <a id="wl_export_json_btn" class="btn-small waves-effect waves-light blue-grey">导出备份</a>
                     <a id="wl_import_json_btn" class="btn-small waves-effect waves-light grey darken-1">导入备份</a>
@@ -469,7 +469,7 @@
                     </div>
                     <div class="row">
                         <div class="input-field col s6">
-                            <input id="calc_stock_name" type="text" value="示例标的" placeholder="可选">
+                            <input id="calc_stock_name" type="text" value="中国化学 (601117.SH)" placeholder="股票名称或代码">
                             <label for="calc_stock_name" class="active">标的名称/代码</label>
                         </div>
                         <div class="input-field col s6">
@@ -496,21 +496,21 @@
                             <label for="calc_max_risk_pct" class="active">单笔最大亏损红线 (%)</label>
                         </div>
                         <div class="input-field col s6">
-                            <input id="calc_current_price" type="number" value="12.50" min="0.1" step="0.01">
+                            <input id="calc_current_price" type="number" value="6.90" min="0.1" step="0.01">
                             <label for="calc_current_price" class="active">现价 / 计划底仓价（元）</label>
                         </div>
                     </div>
                     <div class="row">
                         <div class="input-field col s4">
-                            <input id="calc_stop_loss" type="number" value="11.40" min="0.1" step="0.01">
+                            <input id="calc_stop_loss" type="number" value="6.35" min="0.1" step="0.01">
                             <label for="calc_stop_loss" class="active">结构止损位（箱体下沿）</label>
                         </div>
                         <div class="input-field col s4">
-                            <input id="calc_breakout" type="number" value="13.20" min="0.1" step="0.01">
+                            <input id="calc_breakout" type="number" value="7.35" min="0.1" step="0.01">
                             <label for="calc_breakout" class="active">右侧突破加仓位</label>
                         </div>
                         <div class="input-field col s4">
-                            <input id="calc_target1" type="number" value="15.20" min="0.1" step="0.01">
+                            <input id="calc_target1" type="number" value="8.30" min="0.1" step="0.01">
                             <label for="calc_target1" class="active">第一止盈目标位</label>
                         </div>
                     </div>
@@ -586,7 +586,6 @@
                             <a id="journal_add_btn" class="btn-small waves-effect waves-light red darken-1">
                                 <i class="material-icons left">add</i>记录已完结交易
                             </a>
-                            <a id="journal_demo_btn" class="btn-small waves-effect waves-light teal darken-1">示例复盘</a>
                             <a id="journal_export_btn" class="btn-small waves-effect waves-light blue-grey">导出JSON</a>
                         </div>
                     </div>
@@ -647,7 +646,7 @@
         <input type="hidden" id="wl_edit_id">
         <div class="row">
             <div class="input-field col s6 m4">
-                <input id="wl_f_code" type="text" placeholder="如 600888.SH">
+                <input id="wl_f_code" type="text" placeholder="如 601117.SH">
                 <label for="wl_f_code" class="active">股票代码 *</label>
             </div>
             <div class="input-field col s6 m4">

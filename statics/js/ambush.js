@@ -190,12 +190,164 @@ $(document).ready(function () {
     }
   }
 
+  function buildCuratedWatchlist() {
+    return [
+      {
+        id: "cn_601117",
+        code: "601117.SH",
+        name: "中国化学",
+        industry: "化学工程",
+        pool: "A池·景气反转",
+        stage: "底仓30%",
+        position: 15,
+        catalyst: "12月全年新签合同公告 + 央企高分红与年报业绩验证",
+        catalystDate: addDaysStr(18),
+        entryDate: addDaysStr(-9),
+        buyZone: "6.60~7.00",
+        price: 6.9,
+        stopLoss: 6.35,
+        target1: 8.3,
+        thesis: "PE 6.5x / PB 0.59x 深度破净、股息率 4.58%；2026Q3 单季扣非 +12.92% 拐点初现，前三季经营现金流转正 +8.78 亿。",
+      },
+      {
+        id: "cn_600406",
+        code: "600406.SH",
+        name: "国电南瑞",
+        industry: "电网设备",
+        pool: "A池·景气反转",
+        stage: "底仓30%",
+        position: 15,
+        catalyst: "岁末年初国网年度招标 + 项目集中验收结算回款确认",
+        catalystDate: addDaysStr(25),
+        entryDate: addDaysStr(-11),
+        buyZone: "21.80~22.80",
+        price: 22.73,
+        stopLoss: 20.9,
+        target1: 27.2,
+        thesis: "国网 H1 投资 +12.6%、“十五五”4 万亿电网投入明确；H1 营收 +14.54%，估值较参考值折价 21.4%。",
+      },
+      {
+        id: "cn_300760",
+        code: "300760.SZ",
+        name: "迈瑞医疗",
+        industry: "医疗器械",
+        pool: "B池·事件/高低切",
+        stage: "底仓30%",
+        position: 12,
+        catalyst: "年末医院设备更新招采落地 + 2026 年度业绩预告窗口",
+        catalystDate: addDaysStr(32),
+        entryDate: addDaysStr(-7),
+        buyZone: "160.00~168.00",
+        price: 167.3,
+        stopLoss: 154.0,
+        target1: 202.0,
+        thesis: "长周期深度回撤后较参考值折价 28.1%；2026H1 经营现金流 48.77 亿 (+24.35%) 高于归母净利，高现金流支撑高低切修复。",
+      },
+      {
+        id: "cn_600036",
+        code: "600036.SH",
+        name: "招商银行",
+        industry: "银行",
+        pool: "防御池·高息低波",
+        stage: "确认70%",
+        position: 15,
+        catalyst: "1月中下旬 2026 年度业绩快报 + 险资年末高股息配置窗口",
+        catalystDate: addDaysStr(38),
+        entryDate: addDaysStr(-16),
+        buyZone: "40.80~42.50",
+        price: 42.45,
+        stopLoss: 39.2,
+        target1: 48.8,
+        thesis: "PB 0.93x 破净、股息率 4.75%，不良率 0.94%、核心一级资本充足率 14.07%，高息低波防御底仓首选。",
+      },
+      {
+        id: "cn_600690",
+        code: "600690.SH",
+        name: "海尔智家",
+        industry: "家用电器",
+        pool: "A池·景气反转",
+        stage: "观察哨",
+        position: 12,
+        catalyst: "消费以旧换新政策延续 + 年报高分红预案窗口",
+        catalystDate: addDaysStr(42),
+        entryDate: "",
+        buyZone: "19.60~20.50",
+        price: 20.33,
+        stopLoss: 18.8,
+        target1: 24.5,
+        thesis: "PE 10.6x / 股息率 5.71% 底部安全垫极厚，经营现金流 97.52 亿；等待海外利润率与终端动销企稳信号确认后切入。",
+      },
+      {
+        id: "cn_300750",
+        code: "300750.SZ",
+        name: "宁德时代",
+        industry: "电池储能",
+        pool: "A池·景气反转",
+        stage: "观察哨",
+        position: 12,
+        catalyst: "全球储能出货放量 + 年报单位净利修复与现金流验证",
+        catalystDate: addDaysStr(45),
+        entryDate: "",
+        buyZone: "268.00~278.00",
+        price: 277.0,
+        stopLoss: 254.0,
+        target1: 335.0,
+        thesis: "PE 15.1x / 股息率 3.02% 较参考值折价 22%；2026 前三季归母 645.3 亿、经营现金流 616.25 亿。",
+      },
+      {
+        id: "cn_000400",
+        code: "000400.SZ",
+        name: "许继电气",
+        industry: "特高压设备",
+        pool: "B池·事件/高低切",
+        stage: "观察哨",
+        position: 10,
+        catalyst: "特高压直流项目集中交付确认 + 2027 年国网首批特高压招标",
+        catalystDate: addDaysStr(28),
+        entryDate: "",
+        buyZone: "21.20~22.30",
+        price: 22.21,
+        stopLoss: 20.2,
+        target1: 26.8,
+        thesis: "市值 226 亿弹性适中，H1 利润承压已充分消化；科技硬件退潮后的电网基建高低切弹性标的。",
+      },
+      {
+        id: "cn_600941",
+        code: "600941.SH",
+        name: "中国移动",
+        industry: "通信运营",
+        pool: "防御池·高息低波",
+        stage: "观察哨",
+        position: 10,
+        catalyst: "2026 全年自由现金流与派息率指引披露",
+        catalystDate: addDaysStr(50),
+        entryDate: "",
+        buyZone: "98.00~101.50",
+        price: 101.4,
+        stopLoss: 94.5,
+        target1: 115.0,
+        thesis: "股息率 4.65%，2026H1 自由现金流 539 亿（同比 +111.6%）强势覆盖分红；适合震荡期回踩箱体下沿配置。",
+      },
+    ];
+  }
+
   // ==================== 状态初始化 ====================
   var currentRegimeKey = loadJson(STORAGE_KEYS.regime, "bottom");
   if (!REGIMES[currentRegimeKey]) currentRegimeKey = "bottom";
 
-  var watchlist = loadJson(STORAGE_KEYS.watchlist, []);
+  var watchlist = loadJson(STORAGE_KEYS.watchlist, null);
+  if (!Array.isArray(watchlist) || watchlist.length === 0 || (watchlist[0] && String(watchlist[0].id || "").indexOf("demo_") === 0)) {
+    watchlist = buildCuratedWatchlist();
+    saveJson(STORAGE_KEYS.watchlist, watchlist);
+  }
   var journal = loadJson(STORAGE_KEYS.journal, []);
+  if (Array.isArray(journal)) {
+    journal = journal.filter(function (x) {
+      return x && String(x.name || "").indexOf("示例") === -1;
+    });
+  } else {
+    journal = [];
+  }
   var sopState = loadJson(STORAGE_KEYS.sop, {});
   var lastScreenReports = [];
   var lastDiagnoseReports = [];
@@ -715,7 +867,7 @@ $(document).ready(function () {
       });
 
     if (withCatalyst.length === 0) {
-      $timeline.html('<div class="grey-text" style="font-size:0.88rem;">暂无催化日程。点击上方「新增埋伏标的」或「加载示例埋伏池」即可生成未来 30~60 天催化日历。</div>');
+      $timeline.html('<div class="grey-text" style="font-size:0.88rem;">暂无催化日程。点击上方「新增埋伏标的」或「载入精选标的池」即可生成未来 30~60 天催化日历。</div>');
     } else {
       withCatalyst.forEach(function (it) {
         var dLeft = diffCalendarDays(it.catalystDate);
@@ -751,7 +903,7 @@ $(document).ready(function () {
     var $tbody = $("#wl_table tbody");
     $tbody.empty();
     if (watchlist.length === 0) {
-      $tbody.html('<tr><td colspan="8" class="grey-text">埋伏池为空，可从「个股诊断 / 批量选股」一键加入，或点击「加载示例埋伏池」体验完整流程。</td></tr>');
+      $tbody.html('<tr><td colspan="8" class="grey-text">埋伏池为空，可从「个股诊断 / 批量选股」一键加入，或点击「载入精选标的池」导入真实 A 股候选标的。</td></tr>');
     } else {
       watchlist.forEach(function (it) {
         var holdDays = it.stage !== "观察哨" ? estimateTradingDaysSince(it.entryDate) : 0;
@@ -906,62 +1058,10 @@ $(document).ready(function () {
   });
 
   $("#wl_load_demo_btn").click(function () {
-    watchlist = [
-      {
-        id: "demo_1",
-        code: "600888.SH",
-        name: "示例机械反转",
-        industry: "机械设备",
-        pool: "A池·景气反转",
-        stage: "底仓30%",
-        position: 20,
-        catalyst: "下游工程开工旺季 + 季报订单拐点验证",
-        catalystDate: addDaysStr(18),
-        entryDate: addDaysStr(-10),
-        buyZone: "10.60~11.20",
-        price: 11.0,
-        stopLoss: 10.15,
-        target1: 13.6,
-        thesis: "近2年分位18%，60日箱体振幅14%，均线粘合且近20日主力资金转正。",
-      },
-      {
-        id: "demo_2",
-        code: "002999.SZ",
-        name: "示例化工涨价",
-        industry: "基础化工",
-        pool: "B池·事件/高低切",
-        stage: "确认70%",
-        position: 18,
-        catalyst: "行业检修潮 + 产品现货报价连续提涨窗口",
-        catalystDate: addDaysStr(6),
-        entryDate: addDaysStr(-32),
-        buyZone: "15.20~16.00",
-        price: 15.8,
-        stopLoss: 14.5,
-        target1: 19.2,
-        thesis: "市值140亿弹性适中，高股息4.1%兜底，近期底部试盘线后缩量回踩20日线。",
-      },
-      {
-        id: "demo_3",
-        code: "601999.SH",
-        name: "示例公用高息",
-        industry: "公用事业",
-        pool: "防御池·高息低波",
-        stage: "观察哨",
-        position: 15,
-        catalyst: "年度分红方案预案披露 + 电价政策窗口",
-        catalystDate: addDaysStr(35),
-        entryDate: "",
-        buyZone: "6.40~6.70",
-        price: 6.65,
-        stopLoss: 6.15,
-        target1: 7.8,
-        thesis: "股息率5.2%底部安全垫厚，历史波动率0.32，等待缩量回踩箱体下沿建底仓。",
-      },
-    ];
+    watchlist = buildCuratedWatchlist();
     saveJson(STORAGE_KEYS.watchlist, watchlist);
     renderWatchlist();
-    M.toast({ html: "已加载示例埋伏池与催化日历" });
+    M.toast({ html: "已载入 8 只 A 股精选埋伏标的与催化日历" });
   });
 
   $("#wl_export_json_btn").click(function () {
@@ -1282,7 +1382,7 @@ $(document).ready(function () {
     var $tbody = $("#jr_table tbody");
     $tbody.empty();
     if (count === 0) {
-      $tbody.html('<tr><td colspan="9" class="grey-text">尚无交易记录，点击右上角「记录已完结交易」或「示例复盘」查看统计效果。</td></tr>');
+      $tbody.html('<tr><td colspan="9" class="grey-text">尚无已完结实盘记录，点击右上角「记录已完结交易」或在埋伏池点击「转复盘」录入。</td></tr>');
     } else {
       journal.forEach(function (t) {
         var pnl = t.buy > 0 ? ((t.sell - t.buy) / t.buy) * 100 : 0;
@@ -1347,18 +1447,6 @@ $(document).ready(function () {
     journal = journal.filter(function (x) { return x.id !== id; });
     saveJson(STORAGE_KEYS.journal, journal);
     renderJournal();
-  });
-
-  $("#journal_demo_btn").click(function () {
-    journal = [
-      { id: "j1", date: addDaysStr(-25), name: "示例设备龙头", pool: "A池·景气反转", buy: 12.2, sell: 15.6, days: 19, exitType: "主升移动止盈", note: "18%减仓1/3后沿10日线持有至高位破线止盈" },
-      { id: "j2", date: addDaysStr(-18), name: "示例事件补涨", pool: "B池·事件/高低切", buy: 8.8, sell: 10.1, days: 9, exitType: "事件兑现止盈", note: "展会催化落地当天放量冲高兑现70%" },
-      { id: "j3", date: addDaysStr(-11), name: "示例滞涨横盘", pool: "B池·事件/高低切", buy: 14.5, sell: 14.2, days: 24, exitType: "时间止损", note: "超20交易日无量滞涨，按纪律果断换股" },
-      { id: "j4", date: addDaysStr(-5), name: "示例破位止损", pool: "A池·景气反转", buy: 20.0, sell: 18.6, days: 6, exitType: "结构止损", note: "放量跌破底部箱体下沿-7%严格执行止损" },
-    ];
-    saveJson(STORAGE_KEYS.journal, journal);
-    renderJournal();
-    M.toast({ html: "已加载示例月度复盘数据" });
   });
 
   $("#journal_export_btn").click(function () {
