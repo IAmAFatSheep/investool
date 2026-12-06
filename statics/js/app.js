@@ -4,7 +4,10 @@ $(document).ready(function () {
 
   // 导航栏激活
   var currentNav = $(location).attr("pathname");
-  if (currentNav.startsWith("/fund")) {
+  if (currentNav.startsWith("/ambush")) {
+    $("#nav-ambush").addClass("active");
+    $("#nav-ambush").siblings().removeClass("active");
+  } else if (currentNav.startsWith("/fund")) {
     $("#nav-fund").addClass("active");
     $("#nav-fund").siblings().removeClass("active");
   } else if (currentNav == "/about") {
