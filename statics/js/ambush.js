@@ -935,7 +935,7 @@ $(document).ready(function () {
     var $tbody = $("#wl_table tbody");
     $tbody.empty();
     if (watchlist.length === 0) {
-      $tbody.html('<tr><td colspan="8" class="grey-text">埋伏池为空，可从「个股诊断 / 批量选股」一键加入，或点击「载入精选标的池」导入真实 A 股候选标的。</td></tr>');
+      $tbody.html('<tr><td colspan="9" class="grey-text">埋伏池为空，可从「今日每日策略 / 个股诊断 / 批量选股」一键加入，或点击「载入精选标的池」导入真实 A 股候选标的。</td></tr>');
     } else {
       watchlist.forEach(function (it) {
         var holdDays = it.stage !== "观察哨" ? estimateTradingDaysSince(it.entryDate) : 0;
@@ -947,7 +947,8 @@ $(document).ready(function () {
             : '<span class="pill-tag ok">' + escHtml(it.stage) + (holdDays > 0 ? " · " + holdDays + "日" : "") + "</span>";
         $tbody.append(
           "<tr>" +
-            "<td><strong>" + escHtml(it.name) + "</strong><br/><span class='grey-text'>" + escHtml(it.code) + "</span></td>" +
+            '<td><span class="stock-code-chip">' + escHtml(it.code) + "</span></td>" +
+            "<td><strong>" + escHtml(it.name) + "</strong></td>" +
             "<td>" + poolTagHtml(it.pool || "") + "<br/><span class='grey-text'>" + escHtml(it.industry || "--") + "</span></td>" +
             '<td style="white-space:normal;max-width:220px;text-align:left;">' + escHtml(it.thesis || "--") + "</td>" +
             "<td>" + escHtml(it.catalyst || "--") + "<br/><span class='grey-text'>" + escHtml(it.catalystDate || "--") + "</span></td>" +
@@ -1485,12 +1486,321 @@ $(document).ready(function () {
     downloadJson("investool-ambush-journal.json", journal);
   });
 
+  // ==================== 七、今日每日策略（自动定时更新 + 历史回溯） ====================
+  var currentDailySnapshot = null;
+  var dailyHistoryViewing = false;
+
+  function renderDailyConfig(cfg) {
+    if (!cfg) return;
+    $("#daily_cfg_enabled").prop("checked", !!cfg.auto_update_enabled);
+    $("#daily_cfg_startup").prop("checked", !!cfg.update_on_startup_if_stale);
+    $("#daily_cfg_scan").prop("checked", !!cfg.include_market_scan);
+    if (Array.isArray(cfg.update_times) && cfg.update_times.length > 0) {
+      $("#daily_cfg_times").val(cfg.update_times.join(","));
+    }
+    if (Array.isArray(cfg.tracked_codes) && cfg.tracked_codes.length > 0) {
+      $("#daily_cfg_codes").val(cfg.tracked_codes.join(","));
+    }
+    M.updateTextFields();
+  }
+
+  function renderDailyHistoryOptions(dates, selectedDate) {
+    var $sel = $("#daily_history_select");
+    if ($sel.length === 0) return;
+    $sel.empty();
+    $sel.append('<option value="">今日最新策略</option>');
+    if (Array.isArray(dates)) {
+      dates.forEach(function (d) {
+        $sel.append('<option value="' + escHtml(d) + '">' + escHtml(d) + " 历史归档</option>");
+      });
+    }
+    if (selectedDate) {
+      $sel.val(selectedDate);
+    }
+  }
+
+  function renderDailySnapshot(snap, nextRun) {
+    if (!snap) return;
+    currentDailySnapshot = snap;
+    var items = Array.isArray(snap.items) ? snap.items : [];
+
+    $("#daily_kpi_date").text(snap.strategy_date || "--");
+    $("#daily_kpi_updated").text("更新时间：" + (snap.updated_at || "--"));
+    $("#daily_kpi_count").text(items.length + " 只");
+    $("#daily_kpi_live").text(
+      snap.live_success_count > 0
+        ? "其中 " + snap.live_success_count + " 只已按最新实时行情重算"
+        : "已加载精选实盘标的（联网自动实时重算）"
+    );
+    $("#daily_kpi_regime").text(snap.regime_label || snap.market_regime || "--");
+    $("#daily_kpi_pos").text("建议总仓位上限 " + (snap.recommended_total_pos || 0) + "%");
+    if (nextRun) {
+      $("#daily_kpi_nextrun").text(nextRun);
+    }
+
+    var badgeText = "本地基准快照";
+    var badgeCls = "pill-tag warn";
+    if (snap.source === "live_realtime") {
+      badgeText = "实时行情重算";
+      badgeCls = "pill-tag ok";
+    } else if (snap.source === "live_partial") {
+      badgeText = "部分实时 + 基准补全";
+      badgeCls = "pill-tag ok";
+    }
+    $("#daily_source_badge").attr("class", badgeCls).text(badgeText);
+
+    var summaryHtml = "<strong>当日策略总评：</strong>" + escHtml(snap.summary || "");
+    if (snap.error_note) {
+      summaryHtml += '<br/><span class="grey-text text-darken-1" style="font-size:0.83rem;">提示：' + escHtml(snap.error_note) + "</span>";
+    }
+    $("#daily_summary_box").html(summaryHtml);
+
+    var $tbody = $("#daily_strategy_table tbody");
+    $tbody.empty();
+    if (items.length === 0) {
+      $tbody.html('<tr><td colspan="9" class="grey-text">暂无今日策略标的，请点击右上角「立即更新今日策略」。</td></tr>');
+      return;
+    }
+
+    items.forEach(function (it, idx) {
+      var gradeStr = String(it.grade || "--");
+      var gradeCls = "grade-C";
+      if (gradeStr.indexOf("S") !== -1) gradeCls = "grade-S";
+      else if (gradeStr.indexOf("A") !== -1) gradeCls = "grade-A";
+      else if (gradeStr.indexOf("B") !== -1) gradeCls = "grade-B";
+
+      var actionText = it.suggested_action || "--";
+      var actionCls = "pill-tag";
+      if (actionText.indexOf("建底仓") !== -1 || actionText.indexOf("加仓") !== -1 || actionText.indexOf("配置") !== -1) {
+        actionCls = "pill-tag ok";
+      } else if (actionText.indexOf("回避") !== -1 || actionText.indexOf("止损") !== -1) {
+        actionCls = "pill-tag danger";
+      } else {
+        actionCls = "pill-tag warn";
+      }
+      var liveDot = it.live_updated ? '<span class="pill-tag ok" style="margin:0;">实时</span>' : '<span class="pill-tag" style="margin:0;">基准</span>';
+      var valParts = [];
+      if (Number(it.pe) > 0) valParts.push("PE " + fmtNum(it.pe, 1) + "x");
+      if (Number(it.pb) > 0) valParts.push("PB " + fmtNum(it.pb, 2) + "x");
+      if (Number(it.gxl) > 0) valParts.push("股息 " + fmtNum(it.gxl, 1) + "%");
+      var valNote = valParts.length > 0 ? valParts.join(" · ") : "--";
+
+      $tbody.append(
+        "<tr>" +
+          '<td><span class="stock-code-chip">' + escHtml(it.code) + "</span></td>" +
+          "<td><strong>" + escHtml(it.name) + "</strong><br/>" + liveDot + "</td>" +
+          "<td>" + poolTagHtml(it.pool_type || "") + "<br/><span class='grey-text'>" + escHtml(it.industry || "--") + "</span></td>" +
+          '<td><strong>' + fmtNum(it.total_score, 1) + '</strong> <span class="grade-badge ' + gradeCls + '">' + escHtml(gradeStr) + "</span></td>" +
+          "<td><strong>¥" + fmtNum(it.price, 2) + "</strong><br/><span class='grey-text' style='font-size:0.78rem;'>" + escHtml(valNote) + "</span></td>" +
+          '<td><span class="' + actionCls + '">' + escHtml(actionText) + "</span><br/><strong>建议仓位 " + Number(it.plan_position || 0) + "%</strong></td>" +
+          "<td>买区:" + escHtml(it.buy_zone || "--") + "<br/>止损:" + fmtNum(it.stop_loss, 2) + " / 目标:" + fmtNum(it.target_1, 2) + " (" + fmtNum(it.risk_reward_ratio, 2) + ":1)</td>" +
+          '<td style="white-space:normal;max-width:210px;text-align:left;"><strong>' + escHtml(it.catalyst || "--") + "</strong><br/><span class='grey-text'>" + escHtml(it.catalyst_date || "") + "</span></td>" +
+          "<td>" +
+          '<a class="btn-flat ambush-small-btn red-text btn-daily-add-wl" data-idx="' + idx + '">+埋伏池</a>' +
+          '<a class="btn-flat ambush-small-btn teal-text btn-daily-calc" data-idx="' + idx + '">343算仓</a>' +
+          "</td>" +
+        "</tr>"
+      );
+    });
+  }
+
+  function loadDailyStrategy(silent) {
+    $.getJSON("/ambush/daily", function (res) {
+      if (!res || res.Error) return;
+      if (!dailyHistoryViewing) {
+        renderDailySnapshot(res.Snapshot, res.NextRun);
+      } else if (res.NextRun) {
+        $("#daily_kpi_nextrun").text(res.NextRun);
+      }
+      renderDailyConfig(res.Config);
+      renderDailyHistoryOptions(res.HistoryDates, dailyHistoryViewing ? $("#daily_history_select").val() : "");
+      if (!silent && res.Snapshot && res.Snapshot.updated_at && $("#desktop_sync_status").length > 0) {
+        $("#desktop_sync_status").attr("title", "最近策略更新：" + res.Snapshot.updated_at);
+      }
+    });
+  }
+
+  function refreshDailyStrategy() {
+    var $btn = $("#daily_refresh_btn");
+    $btn.addClass("disabled");
+    M.toast({ html: "正在拉取最新行情并更新今日低位埋伏策略..." });
+    $.ajax({
+      url: "/ambush/daily/refresh",
+      type: "post",
+      success: function (res) {
+        $btn.removeClass("disabled");
+        if (!res || res.Error) {
+          showErr((res && res.Error) || "今日策略更新失败");
+          return;
+        }
+        dailyHistoryViewing = false;
+        renderDailySnapshot(res.Snapshot, res.NextRun);
+        renderDailyConfig(res.Config);
+        renderDailyHistoryOptions(res.HistoryDates, "");
+        M.toast({ html: "今日策略已更新（" + ((res.Snapshot && res.Snapshot.updated_at) || "刚刚") + "）" });
+      },
+      error: function () {
+        $btn.removeClass("disabled");
+        showErr("请求今日策略刷新接口失败");
+      },
+    });
+  }
+
+  $("#daily_refresh_btn").click(refreshDailyStrategy);
+
+  $("#daily_toggle_cfg_btn").click(function () {
+    $("#daily_cfg_panel").toggleClass("hide");
+  });
+
+  $("#daily_cfg_save_btn").click(function () {
+    var times = ($("#daily_cfg_times").val() || "")
+      .split(/[,，\s]+/)
+      .map(function (s) { return $.trim(s); })
+      .filter(Boolean);
+    var codes = ($("#daily_cfg_codes").val() || "")
+      .split(/[,，\s]+/)
+      .map(function (s) { return $.trim(s).toUpperCase(); })
+      .filter(Boolean);
+    var payload = {
+      auto_update_enabled: $("#daily_cfg_enabled").is(":checked"),
+      update_times: times,
+      update_on_startup_if_stale: $("#daily_cfg_startup").is(":checked"),
+      tracked_codes: codes,
+      include_market_scan: $("#daily_cfg_scan").is(":checked"),
+    };
+    $.ajax({
+      url: "/ambush/daily/config",
+      type: "post",
+      contentType: "application/json",
+      data: JSON.stringify(payload),
+      success: function (res) {
+        if (!res || res.Error) {
+          showErr((res && res.Error) || "保存定时配置失败");
+          return;
+        }
+        renderDailyConfig(res.Config);
+        if (res.NextRun) $("#daily_kpi_nextrun").text(res.NextRun);
+        M.toast({ html: "每日自动更新配置已保存并生效" });
+      },
+      error: function () {
+        showErr("保存定时配置请求失败");
+      },
+    });
+  });
+
+  $("#daily_history_select").change(function () {
+    var d = $(this).val();
+    if (!d) {
+      dailyHistoryViewing = false;
+      loadDailyStrategy(true);
+      return;
+    }
+    dailyHistoryViewing = true;
+    $.getJSON("/ambush/daily/history?date=" + encodeURIComponent(d), function (res) {
+      if (!res || res.Error || !res.Snapshot) {
+        showErr((res && res.Error) || "加载历史策略失败");
+        return;
+      }
+      renderDailySnapshot(res.Snapshot);
+      M.toast({ html: "正在查看 " + d + " 历史归档策略" });
+    });
+  });
+
+  $(document).on("click", ".btn-daily-add-wl", function () {
+    if (!currentDailySnapshot || !Array.isArray(currentDailySnapshot.items)) return;
+    var it = currentDailySnapshot.items[Number($(this).data("idx"))];
+    if (!it) return;
+    openWatchlistModal({
+      code: it.code,
+      name: it.name,
+      industry: it.industry || "其他",
+      pool: it.pool_type || "A池·景气反转",
+      stage: "观察哨",
+      position: it.plan_position || 15,
+      catalyst: it.catalyst || "",
+      catalystDate: it.catalyst_date || addDaysStr(30),
+      entryDate: "",
+      buyZone: it.buy_zone || "",
+      price: it.price || 0,
+      stopLoss: it.stop_loss || 0,
+      target1: it.target_1 || 0,
+      thesis: it.thesis || "",
+    });
+  });
+
+  $(document).on("click", ".btn-daily-calc", function () {
+    if (!currentDailySnapshot || !Array.isArray(currentDailySnapshot.items)) return;
+    var it = currentDailySnapshot.items[Number($(this).data("idx"))];
+    if (!it) return;
+    fillCalculator({
+      name: it.name + " (" + it.code + ")",
+      price: it.price,
+      stopLoss: it.stop_loss,
+      breakout: it.breakout,
+      target1: it.target_1,
+      tradeType: (it.pool_type || "").indexOf("B池") !== -1 ? "event" : "reversal",
+    });
+    switchMainTab("tab_calculator");
+  });
+
+  $("#daily_sync_to_wl_btn").click(function () {
+    if (!currentDailySnapshot || !Array.isArray(currentDailySnapshot.items) || currentDailySnapshot.items.length === 0) {
+      M.toast({ html: "今日策略暂无可同步的标的" });
+      return;
+    }
+    var added = 0;
+    var updated = 0;
+    currentDailySnapshot.items.forEach(function (it) {
+      var exist = watchlist.find(function (w) {
+        return String(w.code || "").toUpperCase() === String(it.code || "").toUpperCase();
+      });
+      if (exist) {
+        exist.name = it.name;
+        exist.price = it.price;
+        exist.buyZone = it.buy_zone || exist.buyZone;
+        exist.stopLoss = it.stop_loss || exist.stopLoss;
+        exist.target1 = it.target_1 || exist.target1;
+        updated++;
+      } else {
+        watchlist.push({
+          id: "daily_" + (it.pure_code || Date.now()),
+          code: it.code,
+          name: it.name,
+          industry: it.industry || "其他",
+          pool: it.pool_type || "A池·景气反转",
+          stage: "观察哨",
+          position: it.plan_position || 15,
+          catalyst: it.catalyst || "",
+          catalystDate: it.catalyst_date || addDaysStr(30),
+          entryDate: "",
+          buyZone: it.buy_zone || "",
+          price: it.price || 0,
+          stopLoss: it.stop_loss || 0,
+          target1: it.target_1 || 0,
+          thesis: it.thesis || "",
+        });
+        added++;
+      }
+    });
+    saveJson(STORAGE_KEYS.watchlist, watchlist);
+    renderWatchlist();
+    M.toast({ html: "已同步今日策略至埋伏池（新增 " + added + " 只，更新 " + updated + " 只）" });
+  });
+
   // ==================== 初始渲染 & 本地磁盘同步 ====================
   renderRegimeBar();
   renderWatchlist();
   runPositionCalculator();
   renderSopChecklist();
   renderJournal();
+  loadDailyStrategy(true);
+
+  // 每 60 秒静默检查后端每日定时任务是否产出了新的今日策略
+  setInterval(function () {
+    if (!dailyHistoryViewing) {
+      loadDailyStrategy(true);
+    }
+  }, 60000);
 
   // 启动时从本地磁盘状态文件同步（客户端跨重启持久保存）
   $.getJSON("/ambush/state", function (res) {
@@ -1531,23 +1841,33 @@ $(document).ready(function () {
     }
   });
 
-  // 暴露给桌面客户端菜单与键盘快捷键（Ctrl/Cmd + 1~5）
+  // 暴露给桌面客户端菜单与键盘快捷键（Ctrl/Cmd + 1~6, Ctrl/Cmd + U）
   window.investoolAmbush = {
     switchTab: switchMainTab,
+    refreshDailyStrategy: refreshDailyStrategy,
   };
-  var tabOrder = ["tab_diagnose", "tab_screener", "tab_watchlist", "tab_calculator", "tab_sop"];
+  var tabOrder = ["tab_daily", "tab_diagnose", "tab_screener", "tab_watchlist", "tab_calculator", "tab_sop"];
   $(document).on("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
       var idx = Number(e.key) - 1;
       if (idx >= 0 && idx < tabOrder.length) {
         e.preventDefault();
         switchMainTab(tabOrder[idx]);
+      } else if (String(e.key || "").toLowerCase() === "u") {
+        e.preventDefault();
+        switchMainTab("tab_daily");
+        refreshDailyStrategy();
       }
     }
   });
   if (window.investoolDesktop && typeof window.investoolDesktop.onSwitchTab === "function") {
     window.investoolDesktop.onSwitchTab(function (tabId) {
       if (tabId) switchMainTab(tabId);
+    });
+  }
+  if (window.investoolDesktop && typeof window.investoolDesktop.onRefreshDaily === "function") {
+    window.investoolDesktop.onRefreshDaily(function () {
+      refreshDailyStrategy();
     });
   }
 });

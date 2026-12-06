@@ -3,6 +3,7 @@
 package cmds
 
 import (
+	"github.com/axiaoxin-com/investool/core"
 	"github.com/axiaoxin-com/investool/cron"
 	"github.com/axiaoxin-com/investool/routes"
 	"github.com/axiaoxin-com/investool/routes/response"
@@ -61,6 +62,9 @@ func ActionWebserver() func(c *cli.Context) error {
 
 		// 启动定时任务
 		cron.RunCronJobs(true)
+		dailyMgr := core.GetDailyStrategyManager(viper.GetString("desktop.data_dir"))
+		dailyMgr.StartScheduler()
+		defer dailyMgr.StopScheduler()
 		// 创建 gin app
 		middlewares := DefaultGinMiddlewares()
 		server := webserver.NewGinEngine(middlewares...)

@@ -42,7 +42,8 @@ func TestAmbushIndexPage(t *testing.T) {
 	body := w.Body.String()
 	assert.Contains(t, body, "A股低位埋伏策略工作台")
 	assert.Contains(t, body, "市场环境与总仓位开关")
-	assert.Contains(t, body, "3-4-3仓位与风控")
+	assert.Contains(t, body, "今日每日策略")
+	assert.Contains(t, body, "3-4-3风控")
 	assert.Contains(t, body, "埋伏池")
 	assert.Contains(t, body, "/statics/js/ambush.js")
 }
@@ -192,4 +193,27 @@ func TestAmbushStateAPIAndDesktopMode(t *testing.T) {
 	var getResp2 map[string]interface{}
 	assert.NoError(t, json.Unmarshal(wGet2.Body.Bytes(), &getResp2))
 	assert.Equal(t, true, getResp2["Exists"])
+
+	// 每日策略查询接口
+	reqDaily := httptest.NewRequest(http.MethodGet, "/ambush/daily", nil)
+	wDaily := httptest.NewRecorder()
+	r.ServeHTTP(wDaily, reqDaily)
+	assert.Equal(t, http.StatusOK, wDaily.Code)
+	var dailyResp map[string]interface{}
+	assert.NoError(t, json.Unmarshal(wDaily.Body.Bytes(), &dailyResp))
+	assert.Equal(t, "", dailyResp["Error"])
+	assert.NotNil(t, dailyResp["Snapshot"])
+	assert.NotEmpty(t, dailyResp["NextRun"])
+
+	// 每日定时调度配置更新接口
+	cfgBody := `{"auto_update_enabled":true,"update_times":["09:15","15:10"],"update_on_startup_if_stale":true,"tracked_codes":["601117.SH","600406.SH"],"include_market_scan":false}`
+	reqCfg := httptest.NewRequest(http.MethodPost, "/ambush/daily/config", strings.NewReader(cfgBody))
+	reqCfg.Header.Set("Content-Type", "application/json")
+	wCfg := httptest.NewRecorder()
+	r.ServeHTTP(wCfg, reqCfg)
+	assert.Equal(t, http.StatusOK, wCfg.Code)
+	var cfgResp map[string]interface{}
+	assert.NoError(t, json.Unmarshal(wCfg.Body.Bytes(), &cfgResp))
+	assert.Equal(t, "", cfgResp["Error"])
+	assert.NotNil(t, cfgResp["Config"])
 }

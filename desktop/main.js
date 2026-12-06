@@ -191,15 +191,24 @@ function buildMenu() {
     }
   };
 
+  const triggerRefresh = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    sendTab("tab_daily");
+    mainWindow.webContents.send("desktop:refresh-daily");
+  };
+
   const template = [
     {
       label: "工作台",
       submenu: [
-        { label: "1. 个股埋伏诊断", accelerator: "CmdOrCtrl+1", click: () => sendTab("tab_diagnose") },
-        { label: "2. 批量埋伏选股", accelerator: "CmdOrCtrl+2", click: () => sendTab("tab_screener") },
-        { label: "3. 精选埋伏池与催化日历", accelerator: "CmdOrCtrl+3", click: () => sendTab("tab_watchlist") },
-        { label: "4. 3-4-3 仓位与风控计算器", accelerator: "CmdOrCtrl+4", click: () => sendTab("tab_calculator") },
-        { label: "5. SOP 与月度复盘", accelerator: "CmdOrCtrl+5", click: () => sendTab("tab_sop") },
+        { label: "立即更新今日策略", accelerator: "CmdOrCtrl+U", click: triggerRefresh },
+        { type: "separator" },
+        { label: "1. 今日每日策略", accelerator: "CmdOrCtrl+1", click: () => sendTab("tab_daily") },
+        { label: "2. 个股埋伏诊断", accelerator: "CmdOrCtrl+2", click: () => sendTab("tab_diagnose") },
+        { label: "3. 批量埋伏选股", accelerator: "CmdOrCtrl+3", click: () => sendTab("tab_screener") },
+        { label: "4. 埋伏池与催化日历", accelerator: "CmdOrCtrl+4", click: () => sendTab("tab_watchlist") },
+        { label: "5. 3-4-3 仓位与风控计算器", accelerator: "CmdOrCtrl+5", click: () => sendTab("tab_calculator") },
+        { label: "6. SOP 与月度复盘", accelerator: "CmdOrCtrl+6", click: () => sendTab("tab_sop") },
         { type: "separator" },
         {
           label: "打开本地数据目录",

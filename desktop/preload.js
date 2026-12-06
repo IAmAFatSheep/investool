@@ -9,4 +9,10 @@ contextBridge.exposeInMainWorld("investoolDesktop", {
       callback(tabId);
     });
   },
+  onRefreshDaily: (callback) => {
+    if (typeof callback !== "function") return;
+    ipcRenderer.on("desktop:refresh-daily", () => {
+      callback();
+    });
+  },
 });

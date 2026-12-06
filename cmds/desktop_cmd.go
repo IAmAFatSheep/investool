@@ -171,6 +171,11 @@ func ActionDesktop() func(c *cli.Context) error {
 		// 异步启动定时数据同步，避免离线或外部接口延迟阻塞客户端秒开
 		go cron.RunCronJobs(true)
 
+		// 启动每日策略定时自动更新引擎（启动补跑 + 交易日盘前/盘后自动刷新）
+		dailyMgr := core.GetDailyStrategyManager(dataDir)
+		dailyMgr.StartScheduler()
+		defer dailyMgr.StopScheduler()
+
 		middlewares := DefaultGinMiddlewares()
 		engine := webserver.NewGinEngine(middlewares...)
 		routes.Register(engine)

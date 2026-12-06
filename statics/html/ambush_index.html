@@ -59,15 +59,128 @@
     <!-- 主功能导航标签页 -->
     <div class="ambush-tabs-bar">
         <ul class="tabs" id="ambush_main_tabs">
-            <li class="tab col s12 m2"><a class="active" href="#tab_diagnose">1. 个股埋伏诊断</a></li>
-            <li class="tab col s12 m2"><a href="#tab_screener">2. 批量埋伏选股</a></li>
-            <li class="tab col s12 m3"><a href="#tab_watchlist">3. 埋伏池 &amp; 催化日历</a></li>
-            <li class="tab col s12 m3"><a href="#tab_calculator">4. 3-4-3仓位与风控</a></li>
-            <li class="tab col s12 m2"><a href="#tab_sop">5. SOP与月度复盘</a></li>
+            <li class="tab col s6 m2"><a class="active" href="#tab_daily">1. 今日每日策略</a></li>
+            <li class="tab col s6 m2"><a href="#tab_diagnose">2. 个股埋伏诊断</a></li>
+            <li class="tab col s6 m2"><a href="#tab_screener">3. 批量埋伏选股</a></li>
+            <li class="tab col s6 m2"><a href="#tab_watchlist">4. 埋伏池&amp;日历</a></li>
+            <li class="tab col s6 m2"><a href="#tab_calculator">5. 3-4-3风控</a></li>
+            <li class="tab col s6 m2"><a href="#tab_sop">6. SOP与复盘</a></li>
         </ul>
     </div>
 
-    <!-- ==================== Tab 1: 个股埋伏诊断 ==================== -->
+    <!-- ==================== Tab 1: 今日每日策略（每日定时更新 + 具体股票名称与编号） ==================== -->
+    <div id="tab_daily">
+        <div class="ambush-card daily-status-card">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
+                <div class="ambush-section-title" style="margin: 0;">
+                    <i class="material-icons red-text text-darken-1">update</i>
+                    <span>今日低位埋伏策略（每日自动更新）</span>
+                    <span id="daily_source_badge" class="pill-tag" style="margin-left: 8px;">加载中...</span>
+                </div>
+                <div class="ambush-inline-actions">
+                    <a id="daily_refresh_btn" class="btn-small waves-effect waves-light red darken-1">
+                        <i class="material-icons left">refresh</i>立即更新今日策略
+                    </a>
+                    <a id="daily_sync_to_wl_btn" class="btn-small waves-effect waves-light teal darken-1">
+                        <i class="material-icons left">playlist_add</i>同步至我的埋伏池
+                    </a>
+                    <a id="daily_toggle_cfg_btn" class="btn-small waves-effect waves-light blue-grey darken-1">
+                        <i class="material-icons left">schedule</i>每日定时设置
+                    </a>
+                </div>
+            </div>
+
+            <div class="kpi-grid" style="margin-bottom: 12px;">
+                <div class="kpi-card">
+                    <div class="kpi-title">策略生效日期</div>
+                    <div class="kpi-value" id="daily_kpi_date" style="font-size:1.25rem;">--</div>
+                    <div class="kpi-sub" id="daily_kpi_updated">上次更新：--</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">今日精选标的数</div>
+                    <div class="kpi-value" id="daily_kpi_count">0</div>
+                    <div class="kpi-sub" id="daily_kpi_live">均含具体名称与证券编号</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">当日建议环境 / 仓位</div>
+                    <div class="kpi-value text-up" id="daily_kpi_regime" style="font-size:1.18rem;">--</div>
+                    <div class="kpi-sub" id="daily_kpi_pos">建议总仓位上限 --%</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">下次自动更新计划</div>
+                    <div class="kpi-value" id="daily_kpi_nextrun" style="font-size:0.96rem;line-height:1.4;">--</div>
+                    <div class="kpi-sub">启动自动补跑 + 交易日准点刷新</div>
+                </div>
+            </div>
+
+            <div id="daily_summary_box" class="advice-box" style="margin-bottom: 12px;">正在读取今日策略快照...</div>
+
+            <!-- 每日定时更新配置折叠区 -->
+            <div id="daily_cfg_panel" class="hide" style="border-top: 1px dashed #d0d7de; padding-top: 14px; margin-top: 10px;">
+                <div class="row" style="margin-bottom: 8px;">
+                    <div class="input-field col s12 m4">
+                        <input id="daily_cfg_times" type="text" value="09:15,15:10" placeholder="如 09:15,15:10">
+                        <label for="daily_cfg_times" class="active">每日交易日自动更新时间（北京时间，逗号分隔）</label>
+                    </div>
+                    <div class="input-field col s12 m8">
+                        <input id="daily_cfg_codes" type="text" value="601117.SH,600406.SH,300760.SZ,600036.SH,600690.SH,300750.SZ,000400.SZ,600941.SH" placeholder="股票编号，逗号分隔，如 601117.SH,600406.SH">
+                        <label for="daily_cfg_codes" class="active">每日追踪股票编号列表（支持任意 A 股代码）</label>
+                    </div>
+                </div>
+                <div class="row" style="margin-bottom: 4px; display: flex; flex-wrap: wrap; align-items: center;">
+                    <label class="col s6 m3">
+                        <input id="daily_cfg_enabled" type="checkbox" class="filled-in" checked="checked">
+                        <span>开启每日自动定时更新</span>
+                    </label>
+                    <label class="col s6 m3">
+                        <input id="daily_cfg_startup" type="checkbox" class="filled-in" checked="checked">
+                        <span>启动时若非今日自动补跑</span>
+                    </label>
+                    <label class="col s6 m3">
+                        <input id="daily_cfg_scan" type="checkbox" class="filled-in">
+                        <span>联网时附加全市场低位初筛</span>
+                    </label>
+                    <div class="col s6 m3 right-align">
+                        <a id="daily_cfg_save_btn" class="btn-small waves-effect waves-light red darken-1">保存定时配置</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 历史策略日期回溯 -->
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px;">
+                <div class="grey-text text-darken-1" style="font-size: 0.85rem;">
+                    <strong>今日具体标的清单</strong>（按四层埋伏综合评分排序，展示完整股票编号与名称）
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="grey-text text-darken-1" style="font-size: 0.84rem;">历史策略回溯：</span>
+                    <select id="daily_history_select" class="browser-default" style="height: 30px; width: auto; min-width: 140px; padding: 0 8px; border-radius: 6px; border: 1px solid #cfd8dc; font-size: 0.84rem;">
+                        <option value="">今日最新策略</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="ambush-table-wrap" style="margin-top: 10px;">
+                <table class="striped highlight centered" id="daily_strategy_table">
+                    <thead>
+                        <tr>
+                            <th>股票编号</th>
+                            <th>股票名称</th>
+                            <th>子池 / 行业</th>
+                            <th>综合分 / 评级</th>
+                            <th>参考价 / 估值</th>
+                            <th>今日策略动作 &amp; 仓位</th>
+                            <th>买区 / 止损 / 目标1 / 盈亏比</th>
+                            <th>近期催化事件</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Tab 2: 个股埋伏诊断 ==================== -->
     <div id="tab_diagnose">
         <div class="ambush-card">
             <div class="ambush-section-title">
@@ -442,7 +555,8 @@
                 <table class="striped highlight centered" id="wl_table">
                     <thead>
                         <tr>
-                            <th>代码/名称</th>
+                            <th>股票编号</th>
+                            <th>股票名称</th>
                             <th>子池 / 行业</th>
                             <th>埋伏核心逻辑</th>
                             <th>催化事件 &amp; 日期</th>

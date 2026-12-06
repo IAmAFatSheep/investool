@@ -76,6 +76,74 @@ func AmbushSaveState(c *gin.Context) {
 	})
 }
 
+// AmbushDailyGet 获取今日低位埋伏策略、定时配置与历史日期列表
+func AmbushDailyGet(c *gin.Context) {
+	mgr := core.GetDailyStrategyManager(viper.GetString("desktop.data_dir"))
+	c.JSON(http.StatusOK, gin.H{
+		"Error":        "",
+		"Snapshot":     mgr.GetLatest(),
+		"Config":       mgr.GetConfig(),
+		"NextRun":      mgr.NextRunDescription(),
+		"HistoryDates": mgr.ListHistoryDates(),
+		"Refreshing":   mgr.IsRefreshing(),
+	})
+}
+
+// AmbushDailyRefresh 立即手动触发今日策略更新
+func AmbushDailyRefresh(c *gin.Context) {
+	mgr := core.GetDailyStrategyManager(viper.GetString("desktop.data_dir"))
+	snap := mgr.RefreshDailyStrategy(c.Request.Context(), "manual")
+	c.JSON(http.StatusOK, gin.H{
+		"Error":        "",
+		"Snapshot":     snap,
+		"Config":       mgr.GetConfig(),
+		"NextRun":      mgr.NextRunDescription(),
+		"HistoryDates": mgr.ListHistoryDates(),
+		"Refreshing":   false,
+	})
+}
+
+// AmbushDailyUpdateConfig 更新每日自动更新定时配置与跟踪股票编号列表
+func AmbushDailyUpdateConfig(c *gin.Context) {
+	mgr := core.GetDailyStrategyManager(viper.GetString("desktop.data_dir"))
+	var cfg core.DailyScheduleConfig
+	if err := c.ShouldBindJSON(&cfg); err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"Error": err.Error(),
+		})
+		return
+	}
+	saved, err := mgr.UpdateConfig(cfg)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"Error": err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"Error":   "",
+		"Config":  saved,
+		"NextRun": mgr.NextRunDescription(),
+	})
+}
+
+// AmbushDailyHistory 按日期回溯已归档的每日策略快照
+func AmbushDailyHistory(c *gin.Context) {
+	mgr := core.GetDailyStrategyManager(viper.GetString("desktop.data_dir"))
+	dateStr := c.Query("date")
+	snap, err := mgr.LoadHistoryByDate(dateStr)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"Error": "未找到该日期的历史策略记录: " + err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"Error":    "",
+		"Snapshot": snap,
+	})
+}
+
 // ParamAmbushDiagnose 个股埋伏诊断请求参数
 type ParamAmbushDiagnose struct {
 	Keyword       string             `json:"keyword" form:"ambush_keyword"`
