@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/axiaoxin-com/goutils"
+	"github.com/spf13/viper"
 )
 
 // TemplFuncs is a template.FuncMap with functions that can be used as template actions.
@@ -56,4 +57,5 @@ var TemplFuncs = template.FuncMap{
 	"IsStrInSlice":      goutils.IsStrInSlice,
 	"YiWanString":       goutils.YiWanString,
 	"mod":               func(i, j int) bool { return i%j == 0 },
+	"IsDesktopMode":     func() bool { return viper.GetBool("desktop.mode") },
 }

@@ -17,19 +17,21 @@
     </head>
 
 
-    <body>
+    <body{{ if IsDesktopMode }} class="desktop-client"{{ end }}>
         <header>
             <nav>
                 <div class="nav-wrapper">
-                    <a href="/" class="brand-logo"><i class="material-icons">local_atm</i>InvesTool</a>
+                    <a href="{{ if IsDesktopMode }}/ambush{{ else }}/{{ end }}" class="brand-logo"><i class="material-icons">local_atm</i>InvesTool{{ if IsDesktopMode }}<span class="desktop-badge">桌面客户端</span>{{ end }}</a>
                     <a href="#" data-target="mobile-sidenav" class="sidenav-trigger"><i class="material-icons">menu</i></a>
                     <ul class="right hide-on-med-and-down">
-                        <li id="nav-stock"><a href="/"><i class="material-icons left">trending_up</i>股票</a></li>
                         <li id="nav-ambush"><a href="/ambush"><i class="material-icons left">track_changes</i>低位埋伏</a></li>
+                        <li id="nav-stock"><a href="/"><i class="material-icons left">trending_up</i>股票</a></li>
                         <li id="nav-fund"><a href="/fund"><i class="material-icons left">timeline</i>基金</a></li>
                         <li id="nav-about"><a href="/about"><i class="material-icons left">info_outline</i>关于</a></li>
+                        {{ if not IsDesktopMode }}
                         <li id="nav-comment"><a href="/comment"><i class="material-icons left">chat_bubble_outline</i>留言</a></li>
                         <li id="nav-materials"><a href="/materials"><i class="material-icons left">book</i>资料</a></li>
+                        {{ end }}
                     </ul>
                 </div>
             </nav>
@@ -57,6 +59,7 @@
                 <li><a class="collapsible-header waves-effect waves-red" href="/materials"><i class="material-icons left">book</i>资料</a></li>
             </ul>
 
+            {{ if not IsDesktopMode }}
             <div id="fixed-action-btn" class="fixed-action-btn" style="bottom: 74px; right: 24px;">
                 <a id="tap-target-btn" class="btn btn-floating btn-large red lighten-2">
                     <i class="large material-icons">bookmark_border</i>
@@ -71,6 +74,7 @@
                     <li><a id="to-top" class="btn-floating green tooltipped pulse" data-position="left" data-tooltip="返回顶部"><i class="material-icons">publish</i></a></li>
                 </ul>
             </div>
+            {{ end }}
         </header>
 
         <main class="container">
@@ -87,6 +91,13 @@
             {{ define "footer" }}
         </main>
 
+        {{ if IsDesktopMode }}
+        <div class="desktop-statusbar" id="desktop_statusbar">
+            <span>InvesTool 桌面客户端 v{{ .Version }}</span>
+            <span id="desktop_sync_status">本地数据已就绪</span>
+            <span>快捷切换：Ctrl/Cmd + 1~5 切换功能模块</span>
+        </div>
+        {{ else }}
         <div class="container">
             <!-- cpu feeds block -->
             <div class="cpu-feeds-block" data-site-id="275548247" data-block-id="92561"></div>
@@ -124,6 +135,7 @@
                 <p class="right">© 2021-<script type="text/javascript">document.write(new Date().getFullYear());</script> InvesTool, All rights reserved.</p>
             </div>
         </footer>
+        {{ end }}
 
         <script src="/statics/js/jquery-3.6.0.min.js"></script>
         <script src="/statics/js/materialize.min.js"></script>
@@ -134,6 +146,7 @@
         <script type="text/javascript" src="/statics/js/app.js" ></script>
         <script type="text/javascript" src="/statics/js/ambush.js" ></script>
 
+        {{ if not IsDesktopMode }}
         <!-- google auto ads -->
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3022214826355647"
                       crossorigin="anonymous"></script>
@@ -157,6 +170,7 @@
             })();
         </script>
         <!-- 百度统计END -->
+        {{ end }}
     </body>
 </html>
 {{ end }}

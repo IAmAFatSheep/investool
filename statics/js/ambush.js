@@ -91,11 +91,43 @@ $(document).ready(function () {
     }
   }
 
+  var diskSyncTimer = null;
+  function scheduleDiskSync() {
+    if (diskSyncTimer) clearTimeout(diskSyncTimer);
+    diskSyncTimer = setTimeout(function () {
+      var payload = {
+        regime: currentRegimeKey,
+        capital: Number($("#calc_total_capital").val() || savedCapital || 500000),
+        watchlist: watchlist,
+        journal: journal,
+        sop: sopState,
+      };
+      $.ajax({
+        url: "/ambush/state",
+        type: "post",
+        contentType: "application/json",
+        data: JSON.stringify(payload),
+        success: function (res) {
+          if (res && !res.Error && $("#desktop_sync_status").length > 0) {
+            var now = new Date();
+            var hh = String(now.getHours()).padStart(2, "0");
+            var mm = String(now.getMinutes()).padStart(2, "0");
+            var ss = String(now.getSeconds()).padStart(2, "0");
+            $("#desktop_sync_status").text("本地数据已保存 (" + hh + ":" + mm + ":" + ss + ") · " + (res.FilePath || ""));
+          }
+        },
+      });
+    }, 300);
+  }
+
   function saveJson(key, val) {
     try {
       localStorage.setItem(key, JSON.stringify(val));
     } catch (e) {
       // ignore quota errors
+    }
+    if (typeof watchlist !== "undefined") {
+      scheduleDiskSync();
     }
   }
 
@@ -1453,10 +1485,69 @@ $(document).ready(function () {
     downloadJson("investool-ambush-journal.json", journal);
   });
 
-  // ==================== 初始渲染 ====================
+  // ==================== 初始渲染 & 本地磁盘同步 ====================
   renderRegimeBar();
   renderWatchlist();
   runPositionCalculator();
   renderSopChecklist();
   renderJournal();
+
+  // 启动时从本地磁盘状态文件同步（客户端跨重启持久保存）
+  $.getJSON("/ambush/state", function (res) {
+    if (!res || res.Error) return;
+    if ($("#desktop_sync_status").length > 0 && res.FilePath) {
+      $("#desktop_sync_status").text("本地数据文件：" + res.FilePath);
+    }
+    if (res.Exists && res.State) {
+      var st = res.State;
+      if (st.regime && REGIMES[st.regime]) {
+        currentRegimeKey = st.regime;
+        localStorage.setItem(STORAGE_KEYS.regime, JSON.stringify(currentRegimeKey));
+      }
+      if (Number(st.capital) > 0) {
+        savedCapital = Number(st.capital);
+        $("#calc_total_capital").val(savedCapital);
+        localStorage.setItem(STORAGE_KEYS.capital, JSON.stringify(savedCapital));
+      }
+      if (Array.isArray(st.watchlist) && st.watchlist.length > 0) {
+        watchlist = st.watchlist;
+        localStorage.setItem(STORAGE_KEYS.watchlist, JSON.stringify(watchlist));
+      }
+      if (Array.isArray(st.journal)) {
+        journal = st.journal;
+        localStorage.setItem(STORAGE_KEYS.journal, JSON.stringify(journal));
+      }
+      if (st.sop && typeof st.sop === "object") {
+        sopState = st.sop;
+        localStorage.setItem(STORAGE_KEYS.sop, JSON.stringify(sopState));
+      }
+      renderRegimeBar();
+      renderWatchlist();
+      runPositionCalculator();
+      renderSopChecklist();
+      renderJournal();
+    } else {
+      scheduleDiskSync();
+    }
+  });
+
+  // 暴露给桌面客户端菜单与键盘快捷键（Ctrl/Cmd + 1~5）
+  window.investoolAmbush = {
+    switchTab: switchMainTab,
+  };
+  var tabOrder = ["tab_diagnose", "tab_screener", "tab_watchlist", "tab_calculator", "tab_sop"];
+  $(document).on("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      var idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < tabOrder.length) {
+        e.preventDefault();
+        switchMainTab(tabOrder[idx]);
+      }
+    }
+  });
+  if (window.investoolDesktop && typeof window.investoolDesktop.onSwitchTab === "function") {
+    window.investoolDesktop.onSwitchTab(function (tabId) {
+      if (tabId) switchMainTab(tabId);
+    });
+  }
 });

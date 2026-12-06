@@ -12,6 +12,8 @@ func Routes(app *gin.Engine) {
 	app.GET("/ambush", AmbushIndex)
 	app.POST("/ambush/diagnose", AmbushDiagnose)
 	app.POST("/ambush/screen", AmbushScreen)
+	app.GET("/ambush/state", AmbushGetState)
+	app.POST("/ambush/state", AmbushSaveState)
 	app.GET("/fund", FundIndex)
 	app.GET("/fund/filter", FundFilter)
 	app.POST("/fund/check", FundCheck)

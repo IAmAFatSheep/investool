@@ -174,3 +174,63 @@ func Run(app http.Handler) {
 	}
 	logging.Info(nil, "Server exit.")
 }
+
+// InitDesktopDefaults 以零外部配置文件方式初始化桌面客户端内嵌服务配置
+func InitDesktopDefaults(addr string, dataDir string) {
+	if addr == "" {
+		addr = "127.0.0.1:0"
+	}
+	viper.Set("env", "desktop")
+	viper.Set("desktop.mode", true)
+	viper.Set("desktop.data_dir", dataDir)
+	viper.Set("server.addr", addr)
+	viper.Set("server.mode", gin.ReleaseMode)
+	viper.Set("server.pprof", false)
+	viper.Set("server.metrics", false)
+	viper.Set("statics.tmpl_path", "html/*")
+	viper.Set("statics.url", "/statics")
+	viper.Set("ratelimiter.enable", false)
+	viper.Set("basic_auth.username", "admin")
+	viper.Set("basic_auth.password", "admin")
+	viper.Set("logging.level", "info")
+	viper.Set("logging.format", "text")
+	viper.Set("logging.output_paths", []string{"stdout"})
+
+	logger, err := logging.NewLogger(logging.Options{
+		Level:             "info",
+		Format:            "text",
+		OutputPaths:       []string{"stdout"},
+		DisableCaller:     true,
+		DisableStacktrace: true,
+	})
+	if err == nil {
+		logging.ReplaceLogger(logger)
+	}
+}
+
+// StartHTTPServer 启动监听并返回实际绑定的地址与 Server 实例，便于桌面客户端托管生命周期
+func StartHTTPServer(app http.Handler, addr string) (*http.Server, net.Listener, error) {
+	if addr == "" {
+		addr = "127.0.0.1:0"
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, nil, err
+	}
+	srv := &http.Server{
+		Addr:         ln.Addr().String(),
+		Handler:      app,
+		ReadTimeout:  5 * time.Minute,
+		WriteTimeout: 10 * time.Minute,
+	}
+	srv.RegisterOnShutdown(func() {
+		goutils.CloseGormInstances()
+		goutils.CloseRedisInstances()
+	})
+	go func() {
+		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			logging.Error(nil, "Desktop HTTP server error: "+err.Error())
+		}
+	}()
+	return srv, ln, nil
+}

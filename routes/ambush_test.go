@@ -144,3 +144,52 @@ func TestAmbushParamFormBinding(t *testing.T) {
 	assert.Equal(t, 300.0, gotScreen.AmbushOptions.MaxMarketCap)
 	assert.Equal(t, 65.0, gotScreen.AmbushOptions.MinScore)
 }
+
+func TestAmbushStateAPIAndDesktopMode(t *testing.T) {
+	defer viper.Reset()
+	tmpDir := t.TempDir()
+	viper.Set("desktop.mode", true)
+	viper.Set("desktop.data_dir", tmpDir)
+	r := setupAmbushTestEngine()
+
+	// 桌面模式页面渲染：包含桌面客户端标记且移除第三方广告统计脚本
+	reqPage := httptest.NewRequest(http.MethodGet, "/ambush", nil)
+	wPage := httptest.NewRecorder()
+	r.ServeHTTP(wPage, reqPage)
+	assert.Equal(t, http.StatusOK, wPage.Code)
+	pageBody := wPage.Body.String()
+	assert.Contains(t, pageBody, "desktop-client")
+	assert.Contains(t, pageBody, "桌面客户端")
+	assert.NotContains(t, pageBody, "adsbygoogle")
+
+	// 初始读取状态
+	reqGet := httptest.NewRequest(http.MethodGet, "/ambush/state", nil)
+	wGet := httptest.NewRecorder()
+	r.ServeHTTP(wGet, reqGet)
+	assert.Equal(t, http.StatusOK, wGet.Code)
+	var getResp map[string]interface{}
+	assert.NoError(t, json.Unmarshal(wGet.Body.Bytes(), &getResp))
+	assert.Equal(t, "", getResp["Error"])
+	assert.Equal(t, false, getResp["Exists"])
+
+	// 保存状态
+	savePayload := `{"regime":"bottom","capital":500000,"watchlist":[{"id":"cn_601117","code":"601117.SH","name":"中国化学"}],"journal":[],"sop":{"sop_1":true}}`
+	reqSave := httptest.NewRequest(http.MethodPost, "/ambush/state", strings.NewReader(savePayload))
+	reqSave.Header.Set("Content-Type", "application/json")
+	wSave := httptest.NewRecorder()
+	r.ServeHTTP(wSave, reqSave)
+	assert.Equal(t, http.StatusOK, wSave.Code)
+	var saveResp map[string]interface{}
+	assert.NoError(t, json.Unmarshal(wSave.Body.Bytes(), &saveResp))
+	assert.Equal(t, "", saveResp["Error"])
+	assert.Equal(t, true, saveResp["Saved"])
+
+	// 再次读取验证落盘成功
+	reqGet2 := httptest.NewRequest(http.MethodGet, "/ambush/state", nil)
+	wGet2 := httptest.NewRecorder()
+	r.ServeHTTP(wGet2, reqGet2)
+	assert.Equal(t, http.StatusOK, wGet2.Code)
+	var getResp2 map[string]interface{}
+	assert.NoError(t, json.Unmarshal(wGet2.Body.Bytes(), &getResp2))
+	assert.Equal(t, true, getResp2["Exists"])
+}
