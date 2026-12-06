@@ -1,0 +1,71 @@
+{
+  "name": "investool-desktop",
+  "version": "1.0.0",
+  "description": "InvesTool A股低位埋伏策略与财报分析桌面客户端",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "build:backend": "node scripts/build-backend.js",
+    "start": "node scripts/build-backend.js && electron .",
+    "dev": "electron .",
+    "dist:win": "node scripts/build-backend.js --os=windows --arch=amd64 && electron-builder --win",
+    "dist:mac": "node scripts/build-backend.js --os=darwin --arch=arm64 && electron-builder --mac",
+    "dist:linux": "node scripts/build-backend.js --os=linux --arch=amd64 && electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.investool.desktop",
+    "productName": "InvesTool",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "splash.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../statics/img/sidenav_icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "../statics/favicon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.finance",
+      "icon": "../statics/img/sidenav_icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Finance",
+      "icon": "../statics/img/sidenav_icon.png"
+    }
+  }
+}

@@ -27,3 +27,9 @@ app
 statics/js/app.min.*.js
 *.json
 cron/*.json
+!desktop/package.json
+!desktop/package-lock.json
+desktop/node_modules/
+desktop/dist/
+desktop/resources/bin/
+
