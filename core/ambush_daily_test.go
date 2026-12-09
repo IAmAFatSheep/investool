@@ -27,15 +27,20 @@ func TestDailyStrategyManager_FallbackAndHistory(t *testing.T) {
 	require.NotNil(t, snap)
 	assert.Equal(t, "2026-12-07", snap.StrategyDate)
 	assert.Equal(t, "baseline_fallback", snap.Source)
-	assert.Equal(t, 8, len(snap.Items))
+	assert.Equal(t, 10, len(snap.Items))
 
-	// 每只标的必须具备具体股票名称和编号
+	// 每只标的必须具备具体股票名称和编号，且包含 C池·底部放量 策略标的
+	bottomVolCount := 0
 	for _, it := range snap.Items {
 		assert.NotEmpty(t, it.Code)
 		assert.NotEmpty(t, it.PureCode)
 		assert.NotEmpty(t, it.Name)
 		assert.NotContains(t, it.Name, "示例")
+		if it.PoolType == "C池·底部放量" && it.BottomVolumeMatched {
+			bottomVolCount++
+		}
 	}
+	assert.GreaterOrEqual(t, bottomVolCount, 2)
 
 	// 验证落盘与历史日期归档
 	dates := mgr.ListHistoryDates()
@@ -43,7 +48,7 @@ func TestDailyStrategyManager_FallbackAndHistory(t *testing.T) {
 	archived, err := mgr.LoadHistoryByDate("2026-12-07")
 	require.NoError(t, err)
 	assert.Equal(t, snap.StrategyDate, archived.StrategyDate)
-	assert.Len(t, archived.Items, 8)
+	assert.Len(t, archived.Items, 10)
 }
 
 func TestDailyStrategyManager_LiveRecalcAndScheduleConfig(t *testing.T) {

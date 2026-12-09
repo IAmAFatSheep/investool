@@ -123,7 +123,7 @@
                         <label for="daily_cfg_times" class="active">每日交易日自动更新时间（北京时间，逗号分隔）</label>
                     </div>
                     <div class="input-field col s12 m8">
-                        <input id="daily_cfg_codes" type="text" value="601117.SH,600406.SH,300760.SZ,600036.SH,600690.SH,300750.SZ,000400.SZ,600941.SH" placeholder="股票编号，逗号分隔，如 601117.SH,600406.SH">
+                        <input id="daily_cfg_codes" type="text" value="601117.SH,600309.SH,600031.SH,600406.SH,300760.SZ,600036.SH,600690.SH,300750.SZ,000400.SZ,600941.SH" placeholder="股票编号，逗号分隔，如 601117.SH,600309.SH">
                         <label for="daily_cfg_codes" class="active">每日追踪股票编号列表（支持任意 A 股代码）</label>
                     </div>
                 </div>
@@ -146,10 +146,15 @@
                 </div>
             </div>
 
-            <!-- 历史策略日期回溯 -->
+            <!-- 策略子池快捷筛选 & 历史策略日期回溯 -->
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px;">
-                <div class="grey-text text-darken-1" style="font-size: 0.85rem;">
-                    <strong>今日具体标的清单</strong>（按四层埋伏综合评分排序，展示完整股票编号与名称）
+                <div class="ambush-inline-actions" id="daily_pool_filters">
+                    <span class="grey-text text-darken-1" style="font-size: 0.85rem;"><strong>策略筛选：</strong></span>
+                    <a class="btn-flat ambush-small-btn daily-pool-filter-btn active" data-pool="ALL">全部策略</a>
+                    <a class="btn-flat ambush-small-btn daily-pool-filter-btn" data-pool="C池·底部放量">C池·底部放量</a>
+                    <a class="btn-flat ambush-small-btn daily-pool-filter-btn" data-pool="A池·景气反转">A池·景气反转</a>
+                    <a class="btn-flat ambush-small-btn daily-pool-filter-btn" data-pool="B池·事件/高低切">B池·事件/高低切</a>
+                    <a class="btn-flat ambush-small-btn daily-pool-filter-btn" data-pool="防御池·高息低波">防御池·高息低波</a>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span class="grey-text text-darken-1" style="font-size: 0.84rem;">历史策略回溯：</span>
@@ -167,7 +172,7 @@
                             <th>股票名称</th>
                             <th>子池 / 行业</th>
                             <th>综合分 / 评级</th>
-                            <th>参考价 / 估值</th>
+                            <th>参考价 / 估值 &amp; 量能</th>
                             <th>今日策略动作 &amp; 仓位</th>
                             <th>买区 / 止损 / 目标1 / 盈亏比</th>
                             <th>近期催化事件</th>
@@ -203,6 +208,7 @@
                 <div class="ambush-inline-actions" style="margin-bottom: 10px;">
                     <span class="grey-text text-darken-1" style="font-size: 0.85rem;">快速预设：</span>
                     <a class="btn-flat waves-effect ambush-small-btn grey lighten-4 diag-preset-btn" data-preset="strict">标准严选（分位≤30% / 粘合≤8%）</a>
+                    <a class="btn-flat waves-effect ambush-small-btn grey lighten-4 diag-preset-btn" data-preset="bottom_volume">底部近期放量（分位≤35% / 量比≥1.5x）</a>
                     <a class="btn-flat waves-effect ambush-small-btn grey lighten-4 diag-preset-btn" data-preset="relaxed">反转宽容（分位≤45% / 放宽现金流）</a>
                     <a class="btn-flat waves-effect ambush-small-btn blue-text text-darken-2" id="toggle_diag_advanced">
                         <i class="material-icons left" style="margin-right: 4px; font-size: 16px;">tune</i>展开/收起四层阈值参数
@@ -264,6 +270,24 @@
                             <label class="active">最大历史波动率</label>
                         </div>
                     </div>
+                    <div class="row">
+                        <div class="input-field col s6 m3">
+                            <input name="ambush_recent_volume_days" value="5" type="number" min="2" max="20" step="1">
+                            <label class="active">近期放量窗口（交易日）</label>
+                        </div>
+                        <div class="input-field col s6 m3">
+                            <input name="ambush_min_volume_ratio" value="1.5" type="number" min="1.0" max="10" step="0.1">
+                            <label class="active">近期均量放大倍数 ≥</label>
+                        </div>
+                        <div class="input-field col s6 m3">
+                            <input name="ambush_min_peak_volume_ratio" value="1.8" type="number" min="1.2" max="15" step="0.1">
+                            <label class="active">单日峰值量比 ≥</label>
+                        </div>
+                        <label class="col s6 m3" style="margin-top: 20px;">
+                            <input name="ambush_require_bottom_volume" type="checkbox" class="filled-in" value="true">
+                            <span>要求底部近期放量</span>
+                        </label>
+                    </div>
                     <div class="row" style="margin-bottom: 0;">
                         <label class="col s6 m3">
                             <input name="ambush_strict_audit" type="checkbox" class="filled-in" checked="checked" value="true">
@@ -294,13 +318,17 @@
         <div class="ambush-card">
             <div class="ambush-section-title">
                 <i class="material-icons red-text text-darken-1">filter_list</i>
-                <span>批量低位埋伏选股器（按 A池 / B池 / 高息防御一键配置）</span>
+                <span>批量低位埋伏选股器（按 A池 / B池 / C池底部放量 / 高息防御一键配置）</span>
             </div>
 
             <div class="preset-grid" id="screen_preset_grid">
                 <div class="preset-card active" data-mode="reversal">
                     <h6>A池 · 景气反转 / 业绩低估</h6>
                     <p>ROE≥8%，折价安全垫优先，价格分位≤35%，过滤高负债与审计雷，挖掘错杀优质反转股。</p>
+                </div>
+                <div class="preset-card" data-mode="bottom_volume">
+                    <h6>C池 · 底部近期放量启动</h6>
+                    <p>处于底部低位区间（分位≤35%且未破位），近5日均量较前期地量放大≥1.5倍且放量偏阳，捕捉资金率先异动启动。</p>
                 </div>
                 <div class="preset-card" data-mode="rotation">
                     <h6>B池 · 事件催化 / 高低切补涨</h6>
@@ -407,6 +435,24 @@
                     </div>
                 </div>
                 <div class="row">
+                    <div class="input-field col s6 m3">
+                        <input id="scr_recent_vol_days" name="ambush_recent_volume_days" value="5" type="number" min="2" max="20" step="1">
+                        <label for="scr_recent_vol_days" class="active">近期放量窗口(日)</label>
+                    </div>
+                    <div class="input-field col s6 m3">
+                        <input id="scr_min_vol_ratio" name="ambush_min_volume_ratio" value="1.5" type="number" min="1.0" max="10" step="0.1">
+                        <label for="scr_min_vol_ratio" class="active">近期均量放大倍数 ≥</label>
+                    </div>
+                    <div class="input-field col s6 m3">
+                        <input id="scr_min_peak_vol_ratio" name="ambush_min_peak_volume_ratio" value="1.8" type="number" min="1.2" max="15" step="0.1">
+                        <label for="scr_min_peak_vol_ratio" class="active">单日峰值量比 ≥</label>
+                    </div>
+                    <label class="col s6 m3" style="margin-top: 20px;">
+                        <input id="scr_req_bottom_vol" name="ambush_require_bottom_volume" type="checkbox" class="filled-in" value="true">
+                        <span>仅保留底部近期放量</span>
+                    </label>
+                </div>
+                <div class="row">
                     <label class="col s6 m3">
                         <input name="selector_exclude_kcb" type="checkbox" class="filled-in" checked="checked" value="true">
                         <span>排除科创板</span>
@@ -476,6 +522,7 @@
                             <th>折价空间</th>
                             <th>箱体振幅</th>
                             <th>均线粘合</th>
+                            <th>近期量比</th>
                             <th>20日主力(万)</th>
                             <th>预约财报日</th>
                             <th>参考止损 / 盈亏比</th>
@@ -775,6 +822,7 @@
         <div class="row">
             <div class="input-field col s6 m4">
                 <select id="wl_f_pool">
+                    <option value="C池·底部放量">C池·底部放量</option>
                     <option value="A池·景气反转">A池·景气反转</option>
                     <option value="B池·事件/高低切">B池·事件/高低切</option>
                     <option value="防御池·高息低波">防御池·高息低波</option>

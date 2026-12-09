@@ -20,7 +20,7 @@ import (
 
 // AmbushOptions 低位埋伏四层漏斗参数
 type AmbushOptions struct {
-	// 策略类型: balanced(均衡), reversal(A池·景气反转), rotation(B池·事件高低切), dividend(高息防御)
+	// 策略类型: balanced(均衡), reversal(A池·景气反转), rotation(B池·事件高低切), dividend(高息防御), bottom_volume(C池·底部放量)
 	StrategyMode string `json:"strategy_mode" form:"ambush_strategy_mode"`
 
 	// 第1层：一票否决排雷
@@ -47,6 +47,13 @@ type AmbushOptions struct {
 	MaxMAConvergence float64 `json:"max_ma_convergence" form:"ambush_max_ma_convergence"`
 	RequireAboveMA20 bool    `json:"require_above_ma20" form:"ambush_require_above_ma20"`
 	MaxHV            float64 `json:"max_hv"             form:"ambush_max_hv"`
+
+	// 底部近期放量策略参数（C池·底部放量）
+	RequireBottomVolume bool    `json:"require_bottom_volume" form:"ambush_require_bottom_volume"`
+	RecentVolumeDays    int     `json:"recent_volume_days"    form:"ambush_recent_volume_days"`
+	BaseVolumeDays      int     `json:"base_volume_days"      form:"ambush_base_volume_days"`
+	MinVolumeRatio      float64 `json:"min_volume_ratio"      form:"ambush_min_volume_ratio"`
+	MinPeakVolumeRatio  float64 `json:"min_peak_volume_ratio" form:"ambush_min_peak_volume_ratio"`
 
 	// 第4层：资金与筛选门槛
 	RequirePositiveMainInflow20D bool    `json:"require_positive_main_inflow_20d" form:"ambush_require_positive_main_inflow_20d"`
@@ -77,6 +84,11 @@ var DefaultAmbushOptions = AmbushOptions{
 	MaxMAConvergence:               8.0,
 	RequireAboveMA20:               false,
 	MaxHV:                          0.85,
+	RequireBottomVolume:            false,
+	RecentVolumeDays:               5,
+	BaseVolumeDays:                 20,
+	MinVolumeRatio:                 1.5,
+	MinPeakVolumeRatio:             1.8,
 	RequirePositiveMainInflow20D:   false,
 	MinScore:                       60.0,
 	FilterVetoed:                   true,
@@ -87,6 +99,9 @@ var DefaultAmbushOptions = AmbushOptions{
 func (o *AmbushOptions) Normalize() {
 	if o.StrategyMode == "" {
 		o.StrategyMode = "balanced"
+	}
+	if o.StrategyMode == "bottom_volume" {
+		o.RequireBottomVolume = true
 	}
 	if o.LookbackDays < 60 {
 		o.LookbackDays = 500
@@ -114,6 +129,18 @@ func (o *AmbushOptions) Normalize() {
 	}
 	if o.MaxBYYSRatio <= o.MinBYYSRatio {
 		o.MaxBYYSRatio = 1.20
+	}
+	if o.RecentVolumeDays < 2 || o.RecentVolumeDays > 20 {
+		o.RecentVolumeDays = 5
+	}
+	if o.BaseVolumeDays < 10 || o.BaseVolumeDays > 120 {
+		o.BaseVolumeDays = 20
+	}
+	if o.MinVolumeRatio <= 0 {
+		o.MinVolumeRatio = 1.5
+	}
+	if o.MinPeakVolumeRatio <= 0 {
+		o.MinPeakVolumeRatio = 1.8
 	}
 	if o.MaxCandidates <= 0 {
 		o.MaxCandidates = 100
@@ -178,12 +205,23 @@ type AmbushReport struct {
 	AboveMA20        bool    `json:"above_ma20"`
 	RecentNoNewLow   bool    `json:"recent_no_new_low"`
 
-	// 资金面
+	// 资金面与底部量能特征
 	HasMainInflow         bool    `json:"has_main_inflow"`
 	MainInflow5D          float64 `json:"main_inflow_5d"`
 	MainInflow20D         float64 `json:"main_inflow_20d"`
 	MainInflow60D         float64 `json:"main_inflow_60d"`
 	InflowTurningPositive bool    `json:"inflow_turning_positive"`
+
+	HasVolumeData       bool    `json:"has_volume_data"`
+	RecentAvgVolume     float64 `json:"recent_avg_volume"`
+	BaseAvgVolume       float64 `json:"base_avg_volume"`
+	VolumeRatio         float64 `json:"volume_ratio"`
+	PeakVolumeRatio     float64 `json:"peak_volume_ratio"`
+	UpVolumeDays        int     `json:"up_volume_days"`
+	DownVolumeDays      int     `json:"down_volume_days"`
+	AvgTurnoverRate     float64 `json:"avg_turnover_rate"`
+	BottomVolumeMatched bool    `json:"bottom_volume_matched"`
+	VolumeSignal        string  `json:"volume_signal"`
 
 	// 四层评分与结论
 	Vetoed            bool              `json:"vetoed"`
@@ -411,6 +449,15 @@ func (a *AmbushAnalyzer) Analyze(ctx context.Context, stock models.Stock) Ambush
 	valuationScore := 0.0
 
 	prices := extractValidPrices(stock.HistoricalPrice.Price)
+	if len(prices) < 20 && len(stock.HistoricalKlines) >= 20 {
+		klineCloses := make([]float64, 0, len(stock.HistoricalKlines))
+		for _, k := range stock.HistoricalKlines {
+			if k.Close > 0 {
+				klineCloses = append(klineCloses, k.Close)
+			}
+		}
+		prices = extractValidPrices(klineCloses)
+	}
 	if len(prices) >= 20 {
 		report.HasPriceHistory = true
 		if price <= 0 {
@@ -687,7 +734,101 @@ func (a *AmbushAnalyzer) Analyze(ctx context.Context, stock models.Stock) Ambush
 		})
 	}
 
-	// 4.2 财报窗口 & 机构关注度
+	// 4.2 底部近期放量检验（量价红肥绿瘦：低位 + 近期均量/峰值显著放大 + 放量偏阳）
+	recentN := opts.RecentVolumeDays
+	baseN := opts.BaseVolumeDays
+	isAtBottom := report.HasPriceHistory && report.PricePercentile <= opts.MaxPricePercentile && (report.RecentNoNewLow || report.AboveMA20)
+	if len(stock.HistoricalKlines) >= recentN+10 {
+		klines := stock.HistoricalKlines
+		recentSlice := klines[len(klines)-recentN:]
+		baseEnd := len(klines) - recentN
+		baseStart := baseEnd - baseN
+		if baseStart < 0 {
+			baseStart = 0
+		}
+		baseSlice := klines[baseStart:baseEnd]
+
+		recentVolSum := 0.0
+		recentTurnSum := 0.0
+		peakVol := 0.0
+		for _, k := range recentSlice {
+			recentVolSum += k.Volume
+			recentTurnSum += k.TurnoverRate
+			if k.Volume > peakVol {
+				peakVol = k.Volume
+			}
+		}
+		baseVolSum := 0.0
+		for _, k := range baseSlice {
+			baseVolSum += k.Volume
+		}
+		if len(recentSlice) > 0 && len(baseSlice) > 0 && baseVolSum > 0 {
+			recentAvg := recentVolSum / float64(len(recentSlice))
+			baseAvg := baseVolSum / float64(len(baseSlice))
+			volRatio := recentAvg / baseAvg
+			peakRatio := peakVol / baseAvg
+
+			upDays := 0
+			downDays := 0
+			for _, k := range recentSlice {
+				if k.Volume >= baseAvg*1.2 {
+					if k.Close >= k.Open || k.PctChg >= 0 {
+						upDays++
+					} else if k.PctChg < -0.5 {
+						downDays++
+					}
+				}
+			}
+
+			report.HasVolumeData = true
+			report.RecentAvgVolume = round2(recentAvg)
+			report.BaseAvgVolume = round2(baseAvg)
+			report.VolumeRatio = round2(volRatio)
+			report.PeakVolumeRatio = round2(peakRatio)
+			report.UpVolumeDays = upDays
+			report.DownVolumeDays = downDays
+			report.AvgTurnoverRate = round2(recentTurnSum / float64(len(recentSlice)))
+
+			volExpanded := (volRatio >= opts.MinVolumeRatio || peakRatio >= opts.MinPeakVolumeRatio) && volRatio >= opts.MinVolumeRatio*0.85
+			bullishVol := upDays >= 1 && upDays >= downDays
+			report.BottomVolumeMatched = isAtBottom && volExpanded && bullishVol
+
+			switch {
+			case report.BottomVolumeMatched:
+				report.VolumeSignal = fmt.Sprintf("底部放量启动 %.2fx（%d阳%d阴）", report.VolumeRatio, upDays, downDays)
+				catalystScore += 6
+			case volExpanded && !bullishVol:
+				report.VolumeSignal = fmt.Sprintf("放量偏阴谨防派发 %.2fx（%d阳%d阴）", report.VolumeRatio, upDays, downDays)
+				catalystScore = math.Max(0, catalystScore-3)
+			case volExpanded && !isAtBottom:
+				report.VolumeSignal = fmt.Sprintf("非低位放量 %.2fx（分位%.0f%%）", report.VolumeRatio, report.PricePercentile)
+			case volRatio >= 1.15 && isAtBottom:
+				report.VolumeSignal = fmt.Sprintf("底部温和增量 %.2fx", report.VolumeRatio)
+				catalystScore += 2
+			default:
+				report.VolumeSignal = fmt.Sprintf("底部缩量蓄势 %.2fx", report.VolumeRatio)
+			}
+
+			report.Checks = append(report.Checks, AmbushCheckItem{
+				Layer:  "第4层·资金催化",
+				Name:   "底部近期放量信号",
+				Value:  fmt.Sprintf("近%d日量比 %.2fx / 峰值 %.2fx / 放量收阳 %d天 / 均换手 %.2f%%", recentN, report.VolumeRatio, report.PeakVolumeRatio, upDays, report.AvgTurnoverRate),
+				Passed: report.BottomVolumeMatched || (!opts.RequireBottomVolume && volRatio >= 1.15 && bullishVol),
+				Tip:    fmt.Sprintf("底部低位(分位≤%.0f%%) + 近%d日均量/前%d日均量 ≥ %.2fx 且放量偏阳，识别资金进场启动", opts.MaxPricePercentile, recentN, baseN, opts.MinVolumeRatio),
+			})
+		}
+	} else {
+		report.VolumeSignal = "暂缺日K成交量数据"
+		report.Checks = append(report.Checks, AmbushCheckItem{
+			Layer:  "第4层·资金催化",
+			Name:   "底部近期放量信号",
+			Value:  "暂无日K量能数据",
+			Passed: !opts.RequireBottomVolume,
+			Tip:    "需至少25个交易日K线成交量以校验底部放量启动信号",
+		})
+	}
+
+	// 4.3 财报窗口 & 机构关注度
 	hasCatalystMeta := appointDate != "--" || (report.OrgRating != "" && report.OrgRating != "--")
 	if appointDate != "--" {
 		catalystScore += 4
@@ -724,7 +865,9 @@ func (a *AmbushAnalyzer) Analyze(ctx context.Context, stock models.Stock) Ambush
 		}
 
 		// 自动建议所属子池
-		if report.ROE >= 8 && (report.PriceSpace >= 10 || report.ValueTotalScore == "优秀" || report.ValueTotalScore == "良好") {
+		if report.BottomVolumeMatched && (opts.StrategyMode == "bottom_volume" || opts.RequireBottomVolume || report.VolumeRatio >= opts.MinVolumeRatio) {
+			report.PoolType = "C池·底部放量"
+		} else if report.ROE >= 8 && (report.PriceSpace >= 10 || report.ValueTotalScore == "优秀" || report.ValueTotalScore == "良好") {
 			report.PoolType = "A池·景气反转"
 		} else if report.MarketCapYi >= 50 && report.MarketCapYi <= 350 && report.TotalScore >= 60 {
 			report.PoolType = "B池·事件/高低切"
@@ -787,6 +930,11 @@ func buildAmbushSummary(r AmbushReport) string {
 		if r.AboveMA20 && r.RecentNoNewLow {
 			parts = append(parts, "已站稳20日线呈止跌企稳态")
 		}
+	}
+	if r.BottomVolumeMatched {
+		parts = append(parts, fmt.Sprintf("底部近期放量明显（量比%.2fx，%d阳%d阴）呈现资金试盘启动迹象", r.VolumeRatio, r.UpVolumeDays, r.DownVolumeDays))
+	} else if r.HasVolumeData && r.VolumeRatio >= 1.5 && r.DownVolumeDays > r.UpVolumeDays {
+		parts = append(parts, fmt.Sprintf("近期虽放量(%.2fx)但阴线偏多，谨防弱势派发", r.VolumeRatio))
 	}
 	if r.HasMainInflow && r.MainInflow20D > 0 {
 		parts = append(parts, fmt.Sprintf("近20日主力净流入%.0f万", r.MainInflow20D))
@@ -905,6 +1053,9 @@ func ScreenAmbushStocks(ctx context.Context, filter eastmoney.Filter, opts Ambus
 			if opts.RequirePositiveMainInflow20D && report.HasMainInflow && report.MainInflow20D <= 0 {
 				return
 			}
+			if (opts.RequireBottomVolume || opts.StrategyMode == "bottom_volume") && !report.BottomVolumeMatched {
+				return
+			}
 			res.Reports = append(res.Reports, report)
 		}(baseInfo)
 	}
@@ -914,8 +1065,14 @@ func ScreenAmbushStocks(ctx context.Context, filter eastmoney.Filter, opts Ambus
 		if res.Reports[i].Vetoed != res.Reports[j].Vetoed {
 			return !res.Reports[i].Vetoed
 		}
+		if opts.StrategyMode == "bottom_volume" && res.Reports[i].BottomVolumeMatched != res.Reports[j].BottomVolumeMatched {
+			return res.Reports[i].BottomVolumeMatched
+		}
 		if res.Reports[i].TotalScore != res.Reports[j].TotalScore {
 			return res.Reports[i].TotalScore > res.Reports[j].TotalScore
+		}
+		if opts.StrategyMode == "bottom_volume" && res.Reports[i].VolumeRatio != res.Reports[j].VolumeRatio {
+			return res.Reports[i].VolumeRatio > res.Reports[j].VolumeRatio
 		}
 		return res.Reports[i].PricePercentile < res.Reports[j].PricePercentile
 	})

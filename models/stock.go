@@ -33,6 +33,8 @@ type Stock struct {
 	LastYearRightPrice float64 `json:"last_year_right_price"`
 	// 历史股价
 	HistoricalPrice eniu.RespHistoricalStockPrice `json:"historical_price"`
+	// 历史日K线（含成交量、成交额、换手率，供底部放量策略分析）
+	HistoricalKlines eastmoney.KlineList `json:"historical_klines"`
 	// 历史波动率
 	HistoricalVolatility float64 `json:"historical_volatility"`
 	// 公司资料
@@ -318,6 +320,18 @@ func NewStock(ctx context.Context, baseInfo eastmoney.StockInfo) (Stock, error) 
 			return
 		}
 		s.FreeHoldersTop10 = holders
+	}(ctx, &s)
+
+	// 获取最近120日K线（含成交量与换手率，供底部放量策略计算量比）
+	wg.Add(1)
+	go func(ctx context.Context, s *Stock) {
+		defer wg.Done()
+		klines, err := datacenter.EastMoney.QueryDailyKlines(ctx, s.BaseInfo.Secucode, 120)
+		if err != nil {
+			logging.Debug(ctx, "NewStock QueryDailyKlines err:"+err.Error())
+			return
+		}
+		s.HistoricalKlines = klines
 	}(ctx, &s)
 
 	// 获取最近60日的主力资金净流入

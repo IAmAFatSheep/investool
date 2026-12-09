@@ -187,7 +187,8 @@ $(document).ready(function () {
 
   function poolTagHtml(poolType) {
     var cls = "";
-    if (poolType.indexOf("A池") !== -1) cls = "pool-a";
+    if (poolType.indexOf("C池") !== -1) cls = "pool-c";
+    else if (poolType.indexOf("A池") !== -1) cls = "pool-a";
     else if (poolType.indexOf("B池") !== -1) cls = "pool-b";
     else if (poolType.indexOf("规避") !== -1) cls = "danger";
     return '<span class="pill-tag ' + cls + '">' + escHtml(poolType) + "</span>";
@@ -240,6 +241,40 @@ $(document).ready(function () {
         stopLoss: 6.35,
         target1: 8.3,
         thesis: "PE 6.5x / PB 0.59x 深度破净、股息率 4.58%；2026Q3 单季扣非 +12.92% 拐点初现，前三季经营现金流转正 +8.78 亿。",
+      },
+      {
+        id: "cn_600309",
+        code: "600309.SH",
+        name: "万华化学",
+        industry: "基础化工",
+        pool: "C池·底部放量",
+        stage: "底仓30%",
+        position: 15,
+        catalyst: "MDI 价格周期筑底回暖 + 乙烯二期及新材料项目投产放量",
+        catalystDate: addDaysStr(22),
+        entryDate: addDaysStr(-3),
+        buyZone: "69.00~72.50",
+        price: 71.8,
+        stopLoss: 65.8,
+        target1: 88.0,
+        thesis: "化工周期底部区间横盘收敛，近5日均量较前期地量放大约1.92倍且放量偏阳，呈典型底部放量资金吸筹启动特征。",
+      },
+      {
+        id: "cn_600031",
+        code: "600031.SH",
+        name: "三一重工",
+        industry: "工程机械",
+        pool: "C池·底部放量",
+        stage: "底仓30%",
+        position: 12,
+        catalyst: "挖掘机内销企稳回升 + 海外市场高毛利订单交付催化",
+        catalystDate: addDaysStr(26),
+        entryDate: addDaysStr(-2),
+        buyZone: "16.70~17.60",
+        price: 17.45,
+        stopLoss: 15.9,
+        target1: 21.5,
+        thesis: "股价处于长周期低位箱体且均线粘合走平，近期持续温和放量收阳（量比1.76x），具备底部放量突破与出海业绩弹性。",
       },
       {
         id: "cn_600406",
@@ -437,14 +472,31 @@ $(document).ready(function () {
       $form.find('[name="ambush_min_drawdown_from_high"]').val(30);
       $form.find('[name="ambush_max_ma_convergence"]').val(8);
       $form.find('[name="ambush_max_box_amplitude"]').val(30);
+      $form.find('[name="ambush_min_volume_ratio"]').val(1.5);
+      $form.find('[name="ambush_min_peak_volume_ratio"]').val(1.8);
+      $form.find('[name="ambush_require_bottom_volume"]').prop("checked", false);
       $form.find('[name="ambush_require_positive_operate_cashflow"]').prop("checked", true);
       $form.find('[name="ambush_require_above_ma20"]').prop("checked", true);
       M.toast({ html: "已套用「标准严选」四层参数" });
+    } else if (preset === "bottom_volume") {
+      $form.find('[name="ambush_max_price_percentile"]').val(35);
+      $form.find('[name="ambush_min_drawdown_from_high"]').val(25);
+      $form.find('[name="ambush_max_ma_convergence"]').val(9);
+      $form.find('[name="ambush_max_box_amplitude"]').val(35);
+      $form.find('[name="ambush_recent_volume_days"]').val(5);
+      $form.find('[name="ambush_min_volume_ratio"]').val(1.5);
+      $form.find('[name="ambush_min_peak_volume_ratio"]').val(1.8);
+      $form.find('[name="ambush_require_bottom_volume"]').prop("checked", true);
+      $form.find('[name="ambush_require_positive_operate_cashflow"]').prop("checked", true);
+      $form.find('[name="ambush_require_above_ma20"]').prop("checked", false);
+      $("#diag_advanced_box").removeClass("hide");
+      M.toast({ html: "已套用「底部近期放量」策略参数（分位≤35% / 近期量比≥1.5x）" });
     } else {
       $form.find('[name="ambush_max_price_percentile"]').val(45);
       $form.find('[name="ambush_min_drawdown_from_high"]').val(20);
       $form.find('[name="ambush_max_ma_convergence"]').val(12);
       $form.find('[name="ambush_max_box_amplitude"]').val(42);
+      $form.find('[name="ambush_require_bottom_volume"]').prop("checked", false);
       $form.find('[name="ambush_require_positive_operate_cashflow"]').prop("checked", false);
       $form.find('[name="ambush_require_above_ma20"]').prop("checked", false);
       M.toast({ html: "已套用「反转宽容」四层参数" });
@@ -537,6 +589,8 @@ $(document).ready(function () {
       (r.has_price_history ? fmtNum(r.ma_convergence, 2) + "% / " + fmtNum(r.ma20, 2) : "--") + "</div></div>" +
       '<div class="metric-cell"><div class="metric-label">5日 / 20日主力净流入</div><div class="metric-val ' + inflowClass + '">' +
       (r.has_main_inflow ? fmtNum(r.main_inflow_5d, 0) + " / " + fmtNum(r.main_inflow_20d, 0) + "万" : "暂无") + "</div></div>" +
+      '<div class="metric-cell"><div class="metric-label">底部近期放量（量比 / 峰值）</div><div class="metric-val ' + (r.bottom_volume_matched ? "text-up" : "") + '">' +
+      (r.has_volume_data ? fmtNum(r.volume_ratio, 2) + "x / " + fmtNum(r.peak_volume_ratio, 2) + "x (" + escHtml(r.volume_signal || "--") + ")" : "暂无日K量能") + "</div></div>" +
       '<div class="metric-cell"><div class="metric-label">参考止损 / 目标1 / 盈亏比</div><div class="metric-val">' +
       fmtNum(r.suggested_stop_loss, 2) + " / " + fmtNum(r.suggested_target_1, 2) + " (" + fmtNum(r.risk_reward_ratio, 2) + ":1)</div></div>" +
       "</div>" +
@@ -632,6 +686,28 @@ $(document).ready(function () {
       $("#scr_min_score").val(65);
       $("#scr_req_ma20").prop("checked", false);
       $("#scr_req_inflow").prop("checked", false);
+      $("#scr_req_bottom_vol").prop("checked", false);
+    } else if (mode === "bottom_volume") {
+      $("#scr_filter_roe").val(5);
+      $("#scr_filter_pb").val(0.4);
+      $("#scr_filter_gxl").val(0.5);
+      $("#scr_filter_cap").val(50);
+      $("#scr_filter_debt").val(65);
+      $("#scr_max_cap").val(0);
+      $("#scr_min_cap_ambush").val(50);
+      $("#scr_max_pct").val(35);
+      $("#scr_min_dd").val(25);
+      $("#scr_max_box").val(35);
+      $("#scr_max_ma").val(9);
+      $("#scr_min_space").val(-5);
+      $("#scr_max_hv").val(0.9);
+      $("#scr_min_score").val(60);
+      $("#scr_recent_vol_days").val(5);
+      $("#scr_min_vol_ratio").val(1.5);
+      $("#scr_min_peak_vol_ratio").val(1.8);
+      $("#scr_req_ma20").prop("checked", false);
+      $("#scr_req_inflow").prop("checked", false);
+      $("#scr_req_bottom_vol").prop("checked", true);
     } else if (mode === "rotation") {
       $("#scr_filter_roe").val(3);
       $("#scr_filter_pb").val(0.5);
@@ -649,6 +725,7 @@ $(document).ready(function () {
       $("#scr_min_score").val(60);
       $("#scr_req_ma20").prop("checked", true);
       $("#scr_req_inflow").prop("checked", false);
+      $("#scr_req_bottom_vol").prop("checked", false);
     } else if (mode === "dividend") {
       $("#scr_filter_roe").val(8);
       $("#scr_filter_pb").val(0.3);
@@ -666,6 +743,7 @@ $(document).ready(function () {
       $("#scr_min_score").val(65);
       $("#scr_req_ma20").prop("checked", false);
       $("#scr_req_inflow").prop("checked", false);
+      $("#scr_req_bottom_vol").prop("checked", false);
     }
     M.updateTextFields();
     M.toast({ html: "已应用策略预设参数" });
@@ -704,7 +782,7 @@ $(document).ready(function () {
         var $tbody = $("#ambush_screen_table tbody");
         $tbody.empty();
         if (lastScreenReports.length === 0) {
-          $tbody.html('<tr><td colspan="14" class="grey-text">当前门槛下未筛选到符合条件的低位标的，可适当放宽 ROE、历史分位或最低评分门槛。</td></tr>');
+          $tbody.html('<tr><td colspan="15" class="grey-text">当前门槛下未筛选到符合条件的低位标的，可适当放宽 ROE、历史分位或量比/最低评分门槛。</td></tr>');
         } else {
           lastScreenReports.forEach(function (r, idx) {
             var quoteUrl =
@@ -713,9 +791,14 @@ $(document).ready(function () {
                 : "#!";
             var inflowCls = r.main_inflow_20d > 0 ? "text-up" : r.main_inflow_20d < 0 ? "text-down" : "";
             var spaceCls = r.price_space > 0 ? "text-up" : "";
+            var volCell = r.has_volume_data
+              ? (r.bottom_volume_matched
+                  ? '<span class="pill-tag vol-hot">' + fmtNum(r.volume_ratio, 2) + "x 放量</span>"
+                  : fmtNum(r.volume_ratio, 2) + "x")
+              : "--";
             $tbody.append(
               "<tr>" +
-                "<td>" + escHtml(r.pure_code || r.code) + "</td>" +
+                '<td><span class="stock-code-chip">' + escHtml(r.code || r.pure_code) + "</span></td>" +
                 '<td><a target="_blank" href="' + quoteUrl + '"><strong>' + escHtml(r.name) + "</strong></a></td>" +
                 "<td>" + escHtml(r.industry) + "</td>" +
                 '<td><strong>' + fmtNum(r.total_score, 1) + "</strong></td>" +
@@ -725,6 +808,7 @@ $(document).ready(function () {
                 '<td class="' + spaceCls + '">' + (r.right_price > 0 ? (r.price_space >= 0 ? "+" : "") + fmtNum(r.price_space, 1) + "%" : "--") + "</td>" +
                 "<td>" + (r.has_price_history ? fmtNum(r.box_amplitude, 1) + "%" : "--") + "</td>" +
                 "<td>" + (r.has_price_history ? fmtNum(r.ma_convergence, 2) + "%" : "--") + "</td>" +
+                "<td>" + volCell + "</td>" +
                 '<td class="' + inflowCls + '">' + (r.has_main_inflow ? fmtNum(r.main_inflow_20d, 0) : "--") + "</td>" +
                 "<td>" + escHtml(r.fina_appoint_publish_date || "--") + "</td>" +
                 "<td>" + fmtNum(r.suggested_stop_loss, 2) + " / " + fmtNum(r.risk_reward_ratio, 2) + ":1</td>" +
@@ -777,7 +861,12 @@ $(document).ready(function () {
       code: r.code || r.pure_code,
       name: r.name,
       industry: r.industry || "其他",
-      pool: r.pool_type && r.pool_type.indexOf("B池") !== -1 ? "B池·事件/高低切" : "A池·景气反转",
+      pool:
+        r.pool_type && r.pool_type.indexOf("C池") !== -1
+          ? "C池·底部放量"
+          : r.pool_type && r.pool_type.indexOf("B池") !== -1
+          ? "B池·事件/高低切"
+          : "A池·景气反转",
       stage: "观察哨",
       position: 15,
       catalyst: r.fina_appoint_publish_date && r.fina_appoint_publish_date !== "--" ? "财报窗口(" + r.fina_appoint_publish_date + ")" : "",
@@ -1489,6 +1578,7 @@ $(document).ready(function () {
   // ==================== 七、今日每日策略（自动定时更新 + 历史回溯） ====================
   var currentDailySnapshot = null;
   var dailyHistoryViewing = false;
+  var selectedDailyPool = "ALL";
 
   function renderDailyConfig(cfg) {
     if (!cfg) return;
@@ -1557,12 +1647,25 @@ $(document).ready(function () {
 
     var $tbody = $("#daily_strategy_table tbody");
     $tbody.empty();
-    if (items.length === 0) {
-      $tbody.html('<tr><td colspan="9" class="grey-text">暂无今日策略标的，请点击右上角「立即更新今日策略」。</td></tr>');
+    var indexedItems = items
+      .map(function (it, idx) {
+        return { item: it, origIdx: idx };
+      })
+      .filter(function (entry) {
+        if (selectedDailyPool === "ALL") return true;
+        if (selectedDailyPool === "C池·底部放量") {
+          return entry.item.pool_type === "C池·底部放量" || !!entry.item.bottom_volume_matched;
+        }
+        return entry.item.pool_type === selectedDailyPool;
+      });
+    if (indexedItems.length === 0) {
+      $tbody.html('<tr><td colspan="9" class="grey-text">当前策略筛选条件下暂无标的，可点击「全部策略」或右上角「立即更新今日策略」。</td></tr>');
       return;
     }
 
-    items.forEach(function (it, idx) {
+    indexedItems.forEach(function (entry) {
+      var it = entry.item;
+      var idx = entry.origIdx;
       var gradeStr = String(it.grade || "--");
       var gradeCls = "grade-C";
       if (gradeStr.indexOf("S") !== -1) gradeCls = "grade-S";
@@ -1571,7 +1674,7 @@ $(document).ready(function () {
 
       var actionText = it.suggested_action || "--";
       var actionCls = "pill-tag";
-      if (actionText.indexOf("建底仓") !== -1 || actionText.indexOf("加仓") !== -1 || actionText.indexOf("配置") !== -1) {
+      if (actionText.indexOf("放量") !== -1 || actionText.indexOf("建底仓") !== -1 || actionText.indexOf("底仓") !== -1 || actionText.indexOf("加仓") !== -1 || actionText.indexOf("配置") !== -1) {
         actionCls = "pill-tag ok";
       } else if (actionText.indexOf("回避") !== -1 || actionText.indexOf("止损") !== -1) {
         actionCls = "pill-tag danger";
@@ -1584,6 +1687,12 @@ $(document).ready(function () {
       if (Number(it.pb) > 0) valParts.push("PB " + fmtNum(it.pb, 2) + "x");
       if (Number(it.gxl) > 0) valParts.push("股息 " + fmtNum(it.gxl, 1) + "%");
       var valNote = valParts.length > 0 ? valParts.join(" · ") : "--";
+      var volBadgeHtml = "";
+      if (it.bottom_volume_matched) {
+        volBadgeHtml = '<br/><span class="pill-tag vol-hot" style="margin:3px 0 0 0;">' + escHtml(it.volume_signal || ("底部放量 " + fmtNum(it.volume_ratio, 2) + "x")) + "</span>";
+      } else if (it.volume_signal) {
+        volBadgeHtml = '<br/><span class="grey-text" style="font-size:0.75rem;">' + escHtml(it.volume_signal) + "</span>";
+      }
 
       $tbody.append(
         "<tr>" +
@@ -1591,7 +1700,7 @@ $(document).ready(function () {
           "<td><strong>" + escHtml(it.name) + "</strong><br/>" + liveDot + "</td>" +
           "<td>" + poolTagHtml(it.pool_type || "") + "<br/><span class='grey-text'>" + escHtml(it.industry || "--") + "</span></td>" +
           '<td><strong>' + fmtNum(it.total_score, 1) + '</strong> <span class="grade-badge ' + gradeCls + '">' + escHtml(gradeStr) + "</span></td>" +
-          "<td><strong>¥" + fmtNum(it.price, 2) + "</strong><br/><span class='grey-text' style='font-size:0.78rem;'>" + escHtml(valNote) + "</span></td>" +
+          "<td><strong>¥" + fmtNum(it.price, 2) + "</strong><br/><span class='grey-text' style='font-size:0.78rem;'>" + escHtml(valNote) + "</span>" + volBadgeHtml + "</td>" +
           '<td><span class="' + actionCls + '">' + escHtml(actionText) + "</span><br/><strong>建议仓位 " + Number(it.plan_position || 0) + "%</strong></td>" +
           "<td>买区:" + escHtml(it.buy_zone || "--") + "<br/>止损:" + fmtNum(it.stop_loss, 2) + " / 目标:" + fmtNum(it.target_1, 2) + " (" + fmtNum(it.risk_reward_ratio, 2) + ":1)</td>" +
           '<td style="white-space:normal;max-width:210px;text-align:left;"><strong>' + escHtml(it.catalyst || "--") + "</strong><br/><span class='grey-text'>" + escHtml(it.catalyst_date || "") + "</span></td>" +
@@ -1603,6 +1712,15 @@ $(document).ready(function () {
       );
     });
   }
+
+  $(document).on("click", ".daily-pool-filter-btn", function () {
+    $(".daily-pool-filter-btn").removeClass("active");
+    $(this).addClass("active");
+    selectedDailyPool = $(this).data("pool") || "ALL";
+    if (currentDailySnapshot) {
+      renderDailySnapshot(currentDailySnapshot);
+    }
+  });
 
   function loadDailyStrategy(silent) {
     $.getJSON("/ambush/daily", function (res) {
@@ -1616,6 +1734,11 @@ $(document).ready(function () {
       renderDailyHistoryOptions(res.HistoryDates, dailyHistoryViewing ? $("#daily_history_select").val() : "");
       if (!silent && res.Snapshot && res.Snapshot.updated_at && $("#desktop_sync_status").length > 0) {
         $("#desktop_sync_status").attr("title", "最近策略更新：" + res.Snapshot.updated_at);
+      }
+      if (res.Refreshing) {
+        setTimeout(function () {
+          loadDailyStrategy(true);
+        }, 2000);
       }
     });
   }

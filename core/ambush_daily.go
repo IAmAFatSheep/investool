@@ -35,12 +35,16 @@ type DailyStrategyItem struct {
 	BuyZone         string  `json:"buy_zone"`
 	StopLoss        float64 `json:"stop_loss"`
 	Breakout        float64 `json:"breakout"`
-	Target1         float64 `json:"target_1"`
-	RiskRewardRatio float64 `json:"risk_reward_ratio"`
-	Catalyst        string  `json:"catalyst"`
-	CatalystDate    string  `json:"catalyst_date"`
-	Thesis          string  `json:"thesis"`
-	LiveUpdated     bool    `json:"live_updated"`
+	Target1             float64 `json:"target_1"`
+	RiskRewardRatio     float64 `json:"risk_reward_ratio"`
+	VolumeRatio         float64 `json:"volume_ratio"`
+	PeakVolumeRatio     float64 `json:"peak_volume_ratio"`
+	VolumeSignal        string  `json:"volume_signal"`
+	BottomVolumeMatched bool    `json:"bottom_volume_matched"`
+	Catalyst            string  `json:"catalyst"`
+	CatalystDate        string  `json:"catalyst_date"`
+	Thesis              string  `json:"thesis"`
+	LiveUpdated         bool    `json:"live_updated"`
 }
 
 // DailyStrategySnapshot 某一日的完整低位埋伏策略快照
@@ -76,6 +80,8 @@ func DefaultDailyScheduleConfig() DailyScheduleConfig {
 		UpdateOnStartupIfStale: true,
 		TrackedCodes: []string{
 			"601117.SH",
+			"600309.SH",
+			"600031.SH",
 			"600406.SH",
 			"300760.SZ",
 			"600036.SH",
@@ -129,35 +135,95 @@ func (c *DailyScheduleConfig) Normalize() {
 	c.TrackedCodes = cleanCodes
 }
 
-// CuratedAmbushBaseline 返回内置 8 只真实 A 股低位埋伏基准标的（含具体名称与编号）
+// CuratedAmbushBaseline 返回内置 10 只真实 A 股低位埋伏基准标的（含具体名称与编号，覆盖 A池/B池/C池底部放量/防御池）
 func CuratedAmbushBaseline(now time.Time) []DailyStrategyItem {
 	addDays := func(d int) string {
 		return now.AddDate(0, 0, d).Format("2006-01-02")
 	}
 	return []DailyStrategyItem{
 		{
-			Code:            "601117.SH",
-			PureCode:        "601117",
-			Name:            "中国化学",
-			Industry:        "化学工程",
-			PoolType:        "A池·景气反转",
-			Grade:           "S级",
-			TotalScore:      86.5,
-			Price:           6.90,
-			PricePercentile: 18.0,
-			PE:              6.45,
-			PB:              0.59,
-			Gxl:             4.58,
-			SuggestedAction: "底仓30%介入",
-			PlanPosition:    15,
-			BuyZone:         "6.60~7.00",
-			StopLoss:        6.35,
-			Breakout:        7.35,
-			Target1:         8.30,
-			RiskRewardRatio: 2.55,
-			Catalyst:        "12月全年新签合同公告 + 央企高分红与年报业绩验证",
-			CatalystDate:    addDays(18),
-			Thesis:          "PE 6.5x / PB 0.59x 深度破净、股息率 4.58%；Q3 单季扣非 +12.92% 拐点初现，前三季经营现金流转正 +8.78 亿。",
+			Code:                "601117.SH",
+			PureCode:            "601117",
+			Name:                "中国化学",
+			Industry:            "化学工程",
+			PoolType:            "A池·景气反转",
+			Grade:               "S级",
+			TotalScore:          86.5,
+			Price:               6.90,
+			PricePercentile:     18.0,
+			PE:                  6.45,
+			PB:                  0.59,
+			Gxl:                 4.58,
+			SuggestedAction:     "底仓30%介入",
+			PlanPosition:        15,
+			BuyZone:             "6.60~7.00",
+			StopLoss:            6.35,
+			Breakout:            7.35,
+			Target1:             8.30,
+			RiskRewardRatio:     2.55,
+			VolumeRatio:         1.32,
+			PeakVolumeRatio:     1.65,
+			VolumeSignal:        "底部温和增量 1.32x",
+			BottomVolumeMatched: false,
+			Catalyst:            "12月全年新签合同公告 + 央企高分红与年报业绩验证",
+			CatalystDate:        addDays(18),
+			Thesis:              "PE 6.5x / PB 0.59x 深度破净、股息率 4.58%；Q3 单季扣非 +12.92% 拐点初现，前三季经营现金流转正 +8.78 亿。",
+		},
+		{
+			Code:                "600309.SH",
+			PureCode:            "600309",
+			Name:                "万华化学",
+			Industry:            "基础化工",
+			PoolType:            "C池·底部放量",
+			Grade:               "S级",
+			TotalScore:          84.0,
+			Price:               71.80,
+			PricePercentile:     21.0,
+			PE:                  14.20,
+			PB:                  2.45,
+			Gxl:                 2.95,
+			SuggestedAction:     "底部放量介入(底仓30%)",
+			PlanPosition:        15,
+			BuyZone:             "69.00~72.50",
+			StopLoss:            65.80,
+			Breakout:            75.60,
+			Target1:             88.00,
+			RiskRewardRatio:     2.70,
+			VolumeRatio:         1.92,
+			PeakVolumeRatio:     2.48,
+			VolumeSignal:        "底部放量启动 1.92x（3阳1阴）",
+			BottomVolumeMatched: true,
+			Catalyst:            "MDI 价格周期筑底回暖 + 乙烯二期及新材料项目投产放量",
+			CatalystDate:        addDays(22),
+			Thesis:              "化工周期底部区间横盘收敛，近5日均量较前期地量放大约1.92倍且放量偏阳，呈典型底部放量资金吸筹启动特征。",
+		},
+		{
+			Code:                "600031.SH",
+			PureCode:            "600031",
+			Name:                "三一重工",
+			Industry:            "工程机械",
+			PoolType:            "C池·底部放量",
+			Grade:               "A级",
+			TotalScore:          81.5,
+			Price:               17.45,
+			PricePercentile:     24.5,
+			PE:                  21.80,
+			PB:                  2.12,
+			Gxl:                 2.10,
+			SuggestedAction:     "底部放量介入(底仓30%)",
+			PlanPosition:        12,
+			BuyZone:             "16.70~17.60",
+			StopLoss:            15.90,
+			Breakout:            18.40,
+			Target1:             21.50,
+			RiskRewardRatio:     2.61,
+			VolumeRatio:         1.76,
+			PeakVolumeRatio:     2.25,
+			VolumeSignal:        "底部放量启动 1.76x（3阳0阴）",
+			BottomVolumeMatched: true,
+			Catalyst:            "挖掘机内销企稳回升 + 海外市场高毛利订单交付催化",
+			CatalystDate:        addDays(26),
+			Thesis:              "股价处于长周期低位箱体且均线粘合走平，近期持续温和放量收阳（量比1.76x），具备底部放量突破与出海业绩弹性。",
 		},
 		{
 			Code:            "600406.SH",
@@ -417,6 +483,12 @@ func (m *DailyStrategyManager) loadConfigFromDisk() {
 	var cfg DailyScheduleConfig
 	if err := json.Unmarshal(raw, &cfg); err == nil {
 		cfg.Normalize()
+		// 若仍为旧版默认 8 只列表，平滑补充新增的「C池·底部放量」默认标的
+		if len(cfg.TrackedCodes) == 8 &&
+			cfg.TrackedCodes[0] == "601117.SH" &&
+			cfg.TrackedCodes[7] == "600941.SH" {
+			cfg.TrackedCodes = DefaultDailyScheduleConfig().TrackedCodes
+		}
 		m.config = cfg
 	}
 }
@@ -640,6 +712,9 @@ func fullCodeWithExchange(code, pure, market string) string {
 func actionFromReport(r AmbushReport) string {
 	if r.Vetoed {
 		return "触发排雷规避"
+	}
+	if r.BottomVolumeMatched && r.TotalScore >= 72 && r.RiskRewardRatio >= 1.8 {
+		return "底部放量介入(底仓30%)"
 	}
 	if r.TotalScore >= 80 && r.AboveMA20 && r.RiskRewardRatio >= 2.0 {
 		return "底仓30%介入"
@@ -897,12 +972,16 @@ func reportToDailyItem(rep AmbushReport, base *DailyStrategyItem, now time.Time)
 		BuyZone:         buyZone,
 		StopLoss:        rep.SuggestedStopLoss,
 		Breakout:        rep.SuggestedBreakout,
-		Target1:         rep.SuggestedTarget1,
-		RiskRewardRatio: rep.RiskRewardRatio,
-		Catalyst:        "跟踪财报预约窗口与底部放量突破信号",
-		CatalystDate:    now.AddDate(0, 0, 30).Format("2006-01-02"),
-		Thesis:          rep.Summary,
-		LiveUpdated:     true,
+		Target1:             rep.SuggestedTarget1,
+		RiskRewardRatio:     rep.RiskRewardRatio,
+		VolumeRatio:         rep.VolumeRatio,
+		PeakVolumeRatio:     rep.PeakVolumeRatio,
+		VolumeSignal:        rep.VolumeSignal,
+		BottomVolumeMatched: rep.BottomVolumeMatched,
+		Catalyst:            "跟踪财报预约窗口与底部放量突破信号",
+		CatalystDate:        now.AddDate(0, 0, 30).Format("2006-01-02"),
+		Thesis:              rep.Summary,
+		LiveUpdated:         true,
 	}
 	if rep.FinaAppointPublishDate != "" && rep.FinaAppointPublishDate != "--" {
 		item.Catalyst = "预约财报披露窗口（" + rep.FinaAppointPublishDate + "）"

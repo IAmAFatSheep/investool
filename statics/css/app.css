@@ -592,4 +592,29 @@ body.desktop-client main.container {
   letter-spacing: 0.3px;
 }
 
+.pill-tag.pool-c {
+  background: #f3e5f5;
+  color: #7b1fa2;
+  border: 1px solid #ce93d8;
+}
+
+.pill-tag.vol-hot {
+  background: #fff3e0;
+  color: #e65100;
+  border: 1px solid #ffcc80;
+  font-weight: 600;
+}
+
+.daily-pool-filter-btn {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border-radius: 16px !important;
+  font-weight: 500;
+}
+
+.daily-pool-filter-btn.active {
+  background: #d32f2f !important;
+  color: #ffffff !important;
+}
+
 

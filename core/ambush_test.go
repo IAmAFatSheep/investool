@@ -179,3 +179,115 @@ func TestAmbushAnalyzer_BankExemptDebtAndCashflow(t *testing.T) {
 	assert.False(t, report.Vetoed)
 	assert.GreaterOrEqual(t, report.SafetyScore, 20.0)
 }
+
+func buildBottomVolumeKlines(recentUp bool) eastmoney.KlineList {
+	klines := make(eastmoney.KlineList, 0, 30)
+	// 前 25 个交易日：底部地量横盘（均量 100000 手）
+	for i := 0; i < 25; i++ {
+		klines = append(klines, eastmoney.Kline{
+			Date:         "2026-10-01",
+			Open:         10.50,
+			Close:        10.55,
+			High:         10.70,
+			Low:          10.40,
+			Volume:       100000,
+			PctChg:       0.48,
+			TurnoverRate: 0.85,
+		})
+	}
+	// 最近 5 个交易日：成交量放大至 200000~260000 手（约 2.2 倍）
+	for i := 0; i < 5; i++ {
+		openP, closeP, pct := 10.60, 10.95, 3.30
+		if !recentUp {
+			openP, closeP, pct = 10.95, 10.35, -5.48
+		}
+		klines = append(klines, eastmoney.Kline{
+			Date:         "2026-12-01",
+			Open:         openP,
+			Close:        closeP,
+			High:         11.05,
+			Low:          10.30,
+			Volume:       200000 + float64(i)*15000,
+			PctChg:       pct,
+			TurnoverRate: 2.15,
+		})
+	}
+	return klines
+}
+
+func TestAmbushAnalyzer_BottomVolumeSurgeMatched(t *testing.T) {
+	ctx := context.Background()
+	prices := buildLowPositionPrices()
+	lastPrice := prices[len(prices)-1]
+
+	stock := models.Stock{
+		BaseInfo: eastmoney.StockInfo{
+			Secucode:         "600309.SH",
+			SecurityCode:     "600309",
+			SecurityNameAbbr: "万华化学",
+			Industry:         "基础化工",
+			RoeWeight:        14.5,
+			Zxgxl:            2.95,
+			PBNewMRQ:         2.45,
+			PE:               14.2,
+			TotalMarketCap:   2200 * 1e8,
+			NewPrice:         lastPrice,
+		},
+		HistoricalFinaMainData: eastmoney.HistoricalFinaMainData{
+			{ReportDateName: "2026三季报", Zcfzl: 58.0, OrgType: "一般企业"},
+		},
+		HistoricalCashflowList: eastmoney.CashflowDataList{
+			{NetcashOperate: 180 * 1e8},
+		},
+		NetcashOperate:    180 * 1e8,
+		BYYSRatio:         0.99,
+		FinaReportOpinion: "标准无保留意见",
+		RightPrice:        14.8,
+		PriceSpace:        (14.8 - lastPrice) / lastPrice * 100.0,
+		HistoricalPrice:   eniu.RespHistoricalStockPrice{Price: prices},
+		HistoricalKlines:  buildBottomVolumeKlines(true),
+	}
+
+	opts := DefaultAmbushOptions
+	opts.StrategyMode = "bottom_volume"
+	report := NewAmbushAnalyzer(opts).Analyze(ctx, stock)
+
+	assert.False(t, report.Vetoed)
+	assert.True(t, report.HasVolumeData)
+	assert.True(t, report.BottomVolumeMatched)
+	assert.GreaterOrEqual(t, report.VolumeRatio, 2.0)
+	assert.GreaterOrEqual(t, report.PeakVolumeRatio, 2.5)
+	assert.Equal(t, 5, report.UpVolumeDays)
+	assert.Equal(t, "C池·底部放量", report.PoolType)
+	assert.Contains(t, report.VolumeSignal, "底部放量启动")
+	assert.Contains(t, report.Summary, "底部近期放量明显")
+}
+
+func TestAmbushAnalyzer_BottomVolumeDistributionRejected(t *testing.T) {
+	ctx := context.Background()
+	prices := buildLowPositionPrices()
+	lastPrice := prices[len(prices)-1]
+
+	stock := models.Stock{
+		BaseInfo: eastmoney.StockInfo{
+			Secucode:         "600309.SH",
+			SecurityCode:     "600309",
+			SecurityNameAbbr: "万华化学",
+			Industry:         "基础化工",
+			RoeWeight:        14.5,
+			TotalMarketCap:   2200 * 1e8,
+			NewPrice:         lastPrice,
+		},
+		HistoricalPrice:  eniu.RespHistoricalStockPrice{Price: prices},
+		HistoricalKlines: buildBottomVolumeKlines(false),
+	}
+
+	opts := DefaultAmbushOptions
+	opts.StrategyMode = "bottom_volume"
+	report := NewAmbushAnalyzer(opts).Analyze(ctx, stock)
+
+	assert.True(t, report.HasVolumeData)
+	assert.False(t, report.BottomVolumeMatched)
+	assert.Equal(t, 5, report.DownVolumeDays)
+	assert.Contains(t, report.VolumeSignal, "放量偏阴")
+}
